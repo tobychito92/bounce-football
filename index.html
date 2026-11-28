@@ -1,0 +1,2525 @@
+<!DOCTYPE html>
+<html lang="zh-HK">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Q版球星彈珠足球 - Chibi Star Marble Soccer</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@500;700;900&display=swap" rel="stylesheet">
+    <style>
+        * {
+            box-sizing: border-box;
+            user-select: none;
+            -webkit-user-select: none;
+            touch-action: manipulation;
+        }
+        body {
+            font-family: 'Noto Sans TC', sans-serif;
+            background: radial-gradient(circle at center, #0f172a 0%, #020617 100%);
+            color: #f8fafc;
+            overflow-x: hidden;
+            margin: 0;
+            padding: 0;
+        }
+        /* Arcade button styles */
+        .btn-arcade {
+            transition: all 0.15s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 6px 0 rgba(0, 0, 0, 0.4), 0 8px 15px rgba(0,0,0,0.4);
+        }
+        .btn-arcade:active {
+            transform: translateY(4px);
+            box-shadow: 0 2px 0 rgba(0, 0, 0, 0.4), 0 3px 6px rgba(0,0,0,0.4);
+        }
+        /* Card shine effect */
+        .star-card {
+            transition: transform 0.2s ease, box-shadow 0.2s ease;
+        }
+        .star-card:hover {
+            transform: translateY(-4px);
+        }
+        .star-card.selected-p1 {
+            box-shadow: 0 0 0 3px #38bdf8, 0 10px 20px -5px rgba(56, 189, 248, 0.5);
+        }
+        .star-card.selected-p2 {
+            box-shadow: 0 0 0 3px #f43f5e, 0 10px 20px -5px rgba(244, 63, 94, 0.5);
+        }
+        /* Custom Scrollbar */
+        ::-webkit-scrollbar {
+            width: 6px;
+            height: 6px;
+        }
+        ::-webkit-scrollbar-track {
+            background: #0f172a;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: #334155;
+            border-radius: 9999px;
+        }
+        #gameCanvas {
+            touch-action: none;
+            display: block;
+            margin: 0 auto;
+            border-radius: 20px;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.8), inset 0 0 0 4px rgba(255, 255, 255, 0.15);
+        }
+        @keyframes pulse-glow {
+            0%, 100% { filter: drop-shadow(0 0 6px rgba(250, 204, 21, 0.8)); }
+            50% { filter: drop-shadow(0 0 16px rgba(250, 204, 21, 1)); }
+        }
+        .skill-ready-glow {
+            animation: pulse-glow 1.5s infinite;
+        }
+        @keyframes goal-banner {
+            0% { transform: scale(0.3) rotate(-8deg); opacity: 0; }
+            60% { transform: scale(1.1) rotate(2deg); opacity: 1; }
+            100% { transform: scale(1) rotate(0deg); opacity: 1; }
+        }
+        .animate-goal {
+            animation: goal-banner 0.45s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+    <!-- Top Navigation & Header -->
+    <header class="w-full bg-slate-900/90 backdrop-blur-md border-b border-slate-800 px-3 py-2.5 sticky top-0 z-30">
+        <div class="max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+            <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-xl bg-gradient-to-br from-emerald-400 to-cyan-600 flex items-center justify-center shadow-lg shadow-emerald-500/20 text-xl font-black">
+                    ⚽
+                </div>
+                <div>
+                    <h1 class="text-lg sm:text-xl font-black tracking-tight bg-gradient-to-r from-white via-emerald-200 to-cyan-300 bg-clip-text text-transparent">
+                        Q版球星彈珠足球
+                    </h1>
+                    <p class="text-[11px] text-slate-400 hidden sm:block">15位傳奇與現役球星・物理彈射必殺對決</p>
+                </div>
+            </div>
+
+            <div class="flex items-center gap-2">
+                <button id="btnNavSquad" onclick="switchScreen('squad')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-emerald-500 text-slate-950 shadow-md transition">
+                    📋 球星編隊 (15人)
+                </button>
+                <button id="btnNavMatch" onclick="switchScreen('match')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition">
+                    🏟️ 進入球場
+                </button>
+                <button id="btnSoundToggle" onclick="toggleSound()" class="p-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 text-sm" title="音效開關">
+                    🔊
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- MAIN CONTENT CONTAINER -->
+    <main class="flex-1 w-full max-w-6xl mx-auto px-2 sm:px-4 py-3 flex flex-col">
+
+        <!-- ==================== SCREEN 1: SQUAD SELECTION & STAR DEX ==================== -->
+        <section id="screenSquad" class="flex flex-col gap-4">
+            <!-- Mode & Team Status Banner -->
+            <div class="bg-slate-900/90 border border-slate-800 rounded-2xl p-3 sm:p-4 shadow-xl">
+                <div class="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-4">
+                    <!-- Left: Match Config -->
+                    <div class="flex flex-wrap items-center gap-2 sm:gap-3">
+                        <div class="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
+                            <button id="mode1P" onclick="setGameMode('1P')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-cyan-500 text-slate-950 transition">
+                                🤖 單人挑戰 AI
+                            </button>
+                            <button id="mode2P" onclick="setGameMode('2P')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition">
+                                ⚔️ 雙人同機對戰
+                            </button>
+                        </div>
+
+                        <div class="flex items-center bg-slate-950 p-1 rounded-xl border border-slate-800">
+                            <button id="playStyleTurn" onclick="setPlayStyle('TURN')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-amber-400 text-slate-950 transition">
+                                🎯 回合制彈射
+                            </button>
+                            <button id="playStyleReal" onclick="setPlayStyle('REALTIME')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition">
+                                ⚡ 即時混戰制
+                            </button>
+                        </div>
+
+                        <button onclick="autoFillTeams()" class="px-3 py-2 rounded-xl text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-700 text-amber-300 border border-slate-700 transition">
+                            🎲 隨機陣容
+                        </button>
+                    </div>
+
+                    <!-- Right: Start Match CTA -->
+                    <div class="flex items-center justify-end">
+                        <button onclick="startMatchFromSquad()" class="w-full lg:w-auto btn-arcade px-6 py-3 rounded-xl font-black text-base bg-gradient-to-r from-emerald-400 via-teal-400 to-cyan-400 text-slate-950 flex items-center justify-center gap-2">
+                            <span>🚀 開波！進入比賽</span>
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Selected Lineups Preview (3v3) -->
+                <div class="grid grid-cols-1 md:grid-cols-2 gap-3 mt-4 pt-3 border-t border-slate-800/80">
+                    <!-- Player 1 (Blue Team) -->
+                    <div id="teamBoxP1" onclick="setSelectingTeam(1)" class="cursor-pointer rounded-xl p-3 bg-sky-950/40 border-2 border-sky-400 transition">
+                        <div class="flex items-center justify-between mb-2">
+                            <div class="flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-sky-400 inline-block"></span>
+                                <span class="font-black text-sm text-sky-300">藍隊陣容 (P1 主隊)</span>
+                                <span id="badgeSelectP1" class="text-[11px] px-2 py-0.5 rounded-full bg-sky-500 text-slate-950 font-extrabold">正在點選</span>
+                            </div>
+                            <span id="countP1" class="text-xs font-bold text-slate-400">3 / 3 人</span>
+                        </div>
+                        <div id="lineupSlotsP1" class="grid grid-cols-3 gap-2"></div>
+                    </div>
+
+                    <!-- Player 2 / AI (Red Team) -->
+                    <div id="teamBoxP2" onclick="setSelectingTeam(2)" class="cursor-pointer rounded-xl p-3 bg-rose-950/30 border-2 border-slate-800 hover:border-rose-500/60 transition">
+                        <div class="flex items-center justify-between mb-2">
+                            <div class="flex items-center gap-2">
+                                <span class="w-3 h-3 rounded-full bg-rose-500 inline-block"></span>
+                                <span class="font-black text-sm text-rose-300">紅隊陣容 (AI / P2 客隊)</span>
+                                <span id="badgeSelectP2" class="hidden text-[11px] px-2 py-0.5 rounded-full bg-rose-500 text-white font-extrabold">正在點選</span>
+                            </div>
+                            <span id="countP2" class="text-xs font-bold text-slate-400">3 / 3 人</span>
+                        </div>
+                        <div id="lineupSlotsP2" class="grid grid-cols-3 gap-2"></div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Filter & Instructions -->
+            <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+                <div class="text-xs sm:text-sm text-slate-300">
+                    💡 點擊上方「藍隊」或「紅隊」框切換編隊對象，再點選下方 15 位 Q 版球星上陣（每隊 3 人）：
+                </div>
+                <div class="flex items-center gap-1.5 text-xs">
+                    <button onclick="filterStars('ALL')" id="filterALL" class="px-2.5 py-1 rounded-lg bg-slate-700 text-white font-bold">全部 (15)</button>
+                    <button onclick="filterStars('SPEED')" id="filterSPEED" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 hover:text-white font-bold">⚡ 速度型</button>
+                    <button onclick="filterStars('POWER')" id="filterPOWER" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 hover:text-white font-bold">💥 力量型</button>
+                    <button onclick="filterStars('TECH')" id="filterTECH" class="px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 hover:text-white font-bold">🪄 技巧型</button>
+                </div>
+            </div>
+
+            <!-- 15 Chibi Football Stars Grid -->
+            <div id="starsGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-5 gap-3 pb-6">
+                <!-- Populated by JS -->
+            </div>
+        </section>
+
+        <!-- ==================== SCREEN 2: MATCH ARENA ==================== -->
+        <section id="screenMatch" class="hidden flex-col items-center justify-center flex-1 gap-3">
+
+            <!-- Scoreboard & Match HUD -->
+            <div class="w-full max-w-[680px] bg-slate-900/95 border border-slate-800 rounded-2xl px-3.5 py-2.5 shadow-xl flex flex-wrap items-center justify-between gap-2">
+                <!-- Blue Team Info (Bottom Goal Defender) -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <div class="w-3.5 h-8 rounded-full bg-sky-400 shadow-lg shadow-sky-400/50"></div>
+                    <div>
+                        <div class="flex items-center gap-1.5">
+                            <span class="text-xs sm:text-sm font-black text-sky-300">BLUE 藍隊 (下門)</span>
+                            <span id="turnBadgeP1" class="px-2 py-0.5 text-[10px] font-black rounded bg-sky-400 text-slate-950 animate-pulse">你的回合</span>
+                        </div>
+                        <div id="hudAvatarsP1" class="flex items-center gap-1 mt-0.5"></div>
+                    </div>
+                </div>
+
+                <!-- Center Score & Timer -->
+                <div class="flex flex-col items-center">
+                    <div class="flex items-center gap-3 bg-slate-950 px-4 py-1 rounded-xl border border-slate-800">
+                        <span id="scoreP1" class="text-2xl sm:text-3xl font-black text-sky-400">0</span>
+                        <div class="flex flex-col items-center">
+                            <span class="text-[10px] font-bold text-amber-400 tracking-widest">FIRST TO 3</span>
+                            <span id="matchTimerText" class="text-xs font-mono text-slate-400">02:30</span>
+                        </div>
+                        <span id="scoreP2" class="text-2xl sm:text-3xl font-black text-rose-500">0</span>
+                    </div>
+                </div>
+
+                <!-- Red Team Info (Top Goal Defender) -->
+                <div class="flex items-center gap-2 sm:gap-3">
+                    <div class="text-right">
+                        <div class="flex items-center justify-end gap-1.5">
+                            <span id="turnBadgeP2" class="hidden px-2 py-0.5 text-[10px] font-black rounded bg-rose-500 text-white animate-pulse">行動中</span>
+                            <span id="redTeamLabel" class="text-xs sm:text-sm font-black text-rose-400">RED 紅隊 (上門)</span>
+                        </div>
+                        <div id="hudAvatarsP2" class="flex items-center justify-end gap-1 mt-0.5"></div>
+                    </div>
+                    <div class="w-3.5 h-8 rounded-full bg-rose-500 shadow-lg shadow-rose-500/50"></div>
+                </div>
+            </div>
+
+            <!-- Interactive Vertical Pitch Canvas Wrapper -->
+            <div class="relative w-full max-w-[680px] flex justify-center items-center my-1">
+                <canvas id="gameCanvas" width="680" height="1020" class="w-full max-w-[680px] aspect-[2/3] bg-emerald-800"></canvas>
+
+                <!-- Goal / Skill Cut-in Overlay -->
+                <div id="canvasOverlay" class="pointer-events-none absolute inset-0 flex items-center justify-center overflow-hidden rounded-2xl">
+                    <!-- Dynamic Cut-ins or Goal Banner injected here -->
+                </div>
+
+                <!-- Match End Modal -->
+                <div id="matchEndModal" class="hidden absolute inset-0 bg-slate-950/85 backdrop-blur-md rounded-2xl flex flex-col items-center justify-center p-6 z-20 text-center">
+                    <div class="text-5xl mb-2" id="winnerTrophy">🏆</div>
+                    <h2 id="winnerTitle" class="text-2xl sm:text-4xl font-black bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500 bg-clip-text text-transparent mb-1">
+                        藍隊獲勝！
+                    </h2>
+                    <p id="winnerSubtitle" class="text-sm text-slate-300 mb-6">精彩絕倫的彈珠足球對決</p>
+                    <div class="flex flex-wrap items-center justify-center gap-3">
+                        <button onclick="resetMatch()" class="btn-arcade px-6 py-3 rounded-xl font-black text-sm sm:text-base bg-emerald-400 text-slate-950">
+                            🔄 再戰一場
+                        </button>
+                        <button onclick="switchScreen('squad')" class="btn-arcade px-5 py-3 rounded-xl font-bold text-sm sm:text-base bg-slate-800 text-white border border-slate-700">
+                            📋 更換球星陣容
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Bottom Tactical & Skill Control Bar -->
+            <div class="w-full max-w-[680px] bg-slate-900/95 border border-slate-800 rounded-2xl p-2.5 sm:p-3 flex flex-wrap items-center justify-between gap-2 shadow-xl">
+                <!-- Selected Star & Skill Toggle -->
+                <div class="flex items-center gap-2.5 flex-1 min-w-[240px]">
+                    <div id="activeStarAvatar" class="w-12 h-12 rounded-xl bg-slate-800 border border-slate-700 flex items-center justify-center overflow-hidden shrink-0">
+                        <!-- AI Avatar -->
+                    </div>
+                    <div class="flex-1 min-w-0">
+                        <div class="flex items-center gap-2">
+                            <span id="activeStarName" class="font-black text-sm text-white truncate">請拖曳己方球星彈珠射門</span>
+                            <span id="activeStarNum" class="text-xs px-1.5 py-0.5 rounded bg-slate-800 text-amber-300 font-bold">#10</span>
+                        </div>
+                        <p id="activeStarSkillDesc" class="text-xs text-slate-400 truncate">按住並向後拉動球星即可瞄準彈射，能量滿可開啟必殺技！</p>
+                    </div>
+                </div>
+
+                <!-- Skill Button & Match Controls -->
+                <div class="flex items-center gap-2">
+                    <button id="btnToggleSkill" onclick="toggleSkillPrime()" class="btn-arcade px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 flex items-center gap-1.5">
+                        <span>🔥 必殺技：待命</span>
+                        <span id="skillChargeText" class="px-1.5 py-0.5 rounded bg-slate-950/30 text-[11px]">SP 50%</span>
+                    </button>
+
+                    <button onclick="resetPositionsKickoff()" class="px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-slate-300 border border-slate-700 transition" title="重設球星位置（如卡住）">
+                        📍 重新擺位
+                    </button>
+
+                    <button onclick="resetMatch()" class="px-3 py-2.5 rounded-xl text-xs font-bold bg-slate-800 hover:bg-slate-700 text-rose-300 border border-slate-700 transition">
+                        🔄 重開本局
+                    </button>
+                </div>
+            </div>
+        </section>
+
+    </main>
+
+    <!-- JAVASCRIPT GAME ENGINE -->
+    <script>
+        /* ============================================================================
+         * 1. 15 CHIBI FOOTBALL STARS DATABASE (已平衡必殺技設定 + AI 生圖 Prompt)
+         * ============================================================================ */
+        const STARS_DB = [
+            {
+                id: 'messi',
+                name: '美斯',
+                enName: 'Messi',
+                number: 10,
+                role: 'TECH',
+                roleName: '技巧型',
+                teamName: '阿根廷傳奇',
+                jerseyPrimary: '#38bdf8',
+                jerseySecondary: '#ffffff',
+                skin: '#f5cba7',
+                hairColor: '#2c1810',
+                stats: { spd: 92, pow: 85, tec: 99 },
+                skillName: '神之香蕉弧線',
+                skillDesc: '觸球時根據撞擊角度賦予強烈香蕉球旋轉與1.18倍球速，需瞄準角度繞過對手！',
+                skillType: 'MAGNET_CURVE',
+                kitPattern: 'stripes',
+                hairStyle: 'messi',
+                facial: 'beard_trimmed',
+                accessory: 'none'
+            },
+            {
+                id: 'cr7',
+                name: 'C朗拿度',
+                enName: 'CR7',
+                number: 7,
+                role: 'POWER',
+                roleName: '力量型',
+                teamName: '葡萄牙巨星',
+                jerseyPrimary: '#e11d48',
+                jerseySecondary: '#15803d',
+                skin: '#e59866',
+                hairColor: '#171717',
+                stats: { spd: 92, pow: 98, tec: 90 },
+                skillName: 'SIUUU電梯重炮',
+                skillDesc: '彈射力量提升20%，撞擊足球時依真實物理角度釋放1.3倍重炮與飄忽電梯球震動！',
+                skillType: 'SUPER_CANNON',
+                kitPattern: 'collar',
+                hairStyle: 'cr7_spiky',
+                facial: 'smirk',
+                accessory: 'earring'
+            },
+            {
+                id: 'mbappe',
+                name: '麥巴比',
+                enName: 'Mbappé',
+                number: 9,
+                role: 'SPEED',
+                roleName: '速度型',
+                teamName: '法國神龜',
+                jerseyPrimary: '#1d4ed8',
+                jerseySecondary: '#f8fafc',
+                skin: '#8d5524',
+                hairColor: '#111827',
+                stats: { spd: 99, pow: 87, tec: 91 },
+                skillName: '超音速衝刺',
+                skillDesc: '爆發1.36倍極速直線衝刺，適合高速反擊與搶點撞射！',
+                skillType: 'SONIC_DASH',
+                kitPattern: 'solid',
+                hairStyle: 'buzz',
+                facial: 'grin',
+                accessory: 'none'
+            },
+            {
+                id: 'haaland',
+                name: '夏蘭特',
+                enName: 'Haaland',
+                number: 9,
+                role: 'POWER',
+                roleName: '力量型',
+                teamName: '挪威魔人',
+                jerseyPrimary: '#38bdf8',
+                jerseySecondary: '#ffffff',
+                skin: '#fdebd0',
+                hairColor: '#fde047',
+                stats: { spd: 90, pow: 98, tec: 82 },
+                skillName: '魔人重裝轟炸',
+                skillDesc: '本回合重量提升1.6倍並震開身邊極近距離對手，憑強悍體格硬闖禁區！',
+                skillType: 'VIKING_SMASH',
+                kitPattern: 'solid',
+                hairStyle: 'haaland_bun',
+                facial: 'fierce',
+                accessory: 'headband_dark'
+            },
+            {
+                id: 'neymar',
+                name: '尼馬',
+                enName: 'Neymar Jr',
+                number: 10,
+                role: 'TECH',
+                roleName: '技巧型',
+                teamName: '森巴精靈',
+                jerseyPrimary: '#facc15',
+                jerseySecondary: '#16a34a',
+                skin: '#d4ac6e',
+                hairColor: '#fef08a',
+                stats: { spd: 94, pow: 80, tec: 98 },
+                skillName: '森巴彩虹盤球',
+                skillDesc: '提升彈珠靈巧度與觸球側旋弧度，撞擊足球時產生華麗側向弧線繞過防守！',
+                skillType: 'RAINBOW_FLICK',
+                kitPattern: 'collar',
+                hairStyle: 'curly_top',
+                facial: 'wink',
+                accessory: 'earring'
+            },
+            {
+                id: 'son',
+                name: '孫興慜',
+                enName: 'Son',
+                number: 7,
+                role: 'SPEED',
+                roleName: '速度型',
+                teamName: '亞洲球王',
+                jerseyPrimary: '#f8fafc',
+                jerseySecondary: '#1e293b',
+                skin: '#f8d9b8',
+                hairColor: '#18181b',
+                stats: { spd: 95, pow: 88, tec: 93 },
+                skillName: '亞洲孫氏彎刀',
+                skillDesc: '觸球時依射門方向賦予內彎弧線旋轉與1.16倍球速，左右開弓精準兜射！',
+                skillType: 'FINESSE_CURVE',
+                kitPattern: 'trim',
+                hairStyle: 'parted_neat',
+                facial: 'happy',
+                accessory: 'none'
+            },
+            {
+                id: 'modric',
+                name: '摩迪',
+                enName: 'Modrić',
+                number: 10,
+                role: 'TECH',
+                roleName: '技巧型',
+                teamName: '格仔魔術師',
+                jerseyPrimary: '#ef4444',
+                jerseySecondary: '#ffffff',
+                skin: '#f5cba7',
+                hairColor: '#facc15',
+                stats: { spd: 85, pow: 83, tec: 98 },
+                skillName: '外腳背手術刀',
+                skillDesc: '彈射時同步釋放氣流，令場上足球順著摩迪瞄準方向輕推一段距離作戰術鋪墊！',
+                skillType: 'TELEKINESIS_PASS',
+                kitPattern: 'checkered',
+                hairStyle: 'long_bob',
+                facial: 'focused',
+                accessory: 'headband_white'
+            },
+            {
+                id: 'kdb',
+                name: '迪布尼',
+                enName: 'De Bruyne',
+                number: 17,
+                role: 'TECH',
+                roleName: '技巧型',
+                teamName: '比利時大腦',
+                jerseyPrimary: '#dc2626',
+                jerseySecondary: '#111827',
+                skin: '#fae5d3',
+                hairColor: '#f59e0b',
+                stats: { spd: 86, pow: 92, tec: 97 },
+                skillName: '上帝視覺穿雲箭',
+                skillDesc: '開啟必殺瞄準時顯示超遠反射預判線，並以1.22倍精準直線高速彈射！',
+                skillType: 'LASER_GUIDE',
+                kitPattern: 'trim',
+                hairStyle: 'swept',
+                facial: 'stubble',
+                accessory: 'none'
+            },
+            {
+                id: 'vini',
+                name: '雲尼斯奧斯',
+                enName: 'Vinícius Jr',
+                number: 7,
+                role: 'SPEED',
+                roleName: '速度型',
+                teamName: '皇馬閃電',
+                jerseyPrimary: '#ffffff',
+                jerseySecondary: '#eab308',
+                skin: '#6e4720',
+                hairColor: '#09090b',
+                stats: { spd: 98, pow: 84, tec: 94 },
+                skillName: '極速閃電突破',
+                skillDesc: '提升衝刺速度且首次碰撞邊牆100%保留動能不減速，擅長邊線折射突破！',
+                skillType: 'TURBO_BOUNCE',
+                kitPattern: 'collar',
+                hairStyle: 'fade_twist',
+                facial: 'grin',
+                accessory: 'none'
+            },
+            {
+                id: 'salah',
+                name: '沙拿',
+                enName: 'Salah',
+                number: 11,
+                role: 'SPEED',
+                roleName: '速度型',
+                teamName: '埃及法老',
+                jerseyPrimary: '#b91c1c',
+                jerseySecondary: '#ffffff',
+                skin: '#c68642',
+                hairColor: '#171717',
+                stats: { spd: 96, pow: 88, tec: 93 },
+                skillName: '法老黃金旋風',
+                skillDesc: '衝刺途中若掠過足球附近(85px內)，旋風氣流會將足球輕吸貼近自己順勢帶球推進！',
+                skillType: 'PHARAOH_VORTEX',
+                kitPattern: 'solid',
+                hairStyle: 'afro',
+                facial: 'beard_full',
+                accessory: 'none'
+            },
+            {
+                id: 'vandijk',
+                name: '雲迪克',
+                enName: 'Van Dijk',
+                number: 4,
+                role: 'POWER',
+                roleName: '力量型',
+                teamName: '橙衣鐵衛',
+                jerseyPrimary: '#f97316',
+                jerseySecondary: '#111827',
+                skin: '#b97745',
+                hairColor: '#18181b',
+                stats: { spd: 86, pow: 97, tec: 84 },
+                skillName: '巨人銅牆鐵壁',
+                skillDesc: '本回合體型放大1.32倍且質量提升1.75倍，穩守大門或強行撞開防線！',
+                skillType: 'GIANT_WALL',
+                kitPattern: 'trim',
+                hairStyle: 'top_bun',
+                facial: 'goatee',
+                accessory: 'none'
+            },
+            {
+                id: 'bellingham',
+                name: '比寧咸',
+                enName: 'Bellingham',
+                number: 5,
+                role: 'POWER',
+                roleName: '力量型',
+                teamName: '三獅全能王',
+                jerseyPrimary: '#f8fafc',
+                jerseySecondary: '#1e3a8a',
+                skin: '#8d5524',
+                hairColor: '#09090b',
+                stats: { spd: 90, pow: 92, tec: 93 },
+                skillName: 'Hey Jude 霸氣震懾',
+                skillDesc: '彈射瞬間釋放霸氣氣場推開周圍敵方彈珠，開闢無阻礙射門通道！',
+                skillType: 'SHOCKWAVE_PUSH',
+                kitPattern: 'collar',
+                hairStyle: 'buzz',
+                facial: 'smirk',
+                accessory: 'none'
+            },
+            {
+                id: 'lewy',
+                name: '利雲度夫斯基',
+                enName: 'Lewandowski',
+                number: 9,
+                role: 'POWER',
+                roleName: '力量型',
+                teamName: '波蘭神鋒',
+                jerseyPrimary: '#ffffff',
+                jerseySecondary: '#dc2626',
+                skin: '#f5cba7',
+                hairColor: '#1e293b',
+                stats: { spd: 87, pow: 95, tec: 91 },
+                skillName: '九五之尊連環炮',
+                skillDesc: '撞擊足球後自身保留75%前衝動能繼續跟進補射，禁區搶點威力驚人！',
+                skillType: 'DOUBLE_STRIKE',
+                kitPattern: 'trim',
+                hairStyle: 'quiff',
+                facial: 'focused',
+                accessory: 'none'
+            },
+            {
+                id: 'ronaldinho',
+                name: '朗拿甸奴',
+                enName: 'Ronaldinho',
+                number: 10,
+                role: 'TECH',
+                roleName: '技巧型',
+                teamName: '巴塞細哨',
+                jerseyPrimary: '#1d4ed8',
+                jerseySecondary: '#b91c1c',
+                skin: '#a0522d',
+                hairColor: '#09090b',
+                stats: { spd: 91, pow: 86, tec: 99 },
+                skillName: '精靈牛尾巴魔術',
+                skillDesc: '觸球後令足球沿實際射門方向產生S型魔幻波浪擺動，令對手難以預判落點！',
+                skillType: 'ELASTICO_MAGIC',
+                kitPattern: 'stripes',
+                hairStyle: 'dinhocurls',
+                facial: 'big_grin',
+                accessory: 'headband_gold'
+            },
+            {
+                id: 'beckham',
+                name: '碧咸',
+                enName: 'Beckham',
+                number: 7,
+                role: 'TECH',
+                roleName: '技巧型',
+                teamName: '紅魔萬人迷',
+                jerseyPrimary: '#dc2626',
+                jerseySecondary: '#ffffff',
+                skin: '#f5cba7',
+                hairColor: '#fbbf24',
+                stats: { spd: 85, pow: 91, tec: 98 },
+                skillName: '黃金右腳圓月彎刀',
+                skillDesc: '撞擊足球時賦予強勁圓月彎刀側旋與1.18倍球速，從邊路劃出華麗弧線攻門！',
+                skillType: 'GOLDEN_BEND',
+                kitPattern: 'collar',
+                hairStyle: 'curtains',
+                facial: 'stubble',
+                accessory: 'none'
+            }
+        ];
+
+        /* ============================================================================
+         * 2. PRE-EMBEDDED CHIBI STAR PORTRAIT ENGINE (15位Q版球星全數內嵌・即開即玩)
+         * ============================================================================ */
+        const starPortraits = {}; // starId -> { status: 'done', url: string, imgObj: Image }
+
+        function buildEmbeddedChibiSVG(star) {
+            const p = star.jerseyPrimary;
+            const s = star.jerseySecondary;
+            const sk = star.skin;
+            const hc = star.hairColor;
+
+            // Kit pattern SVG
+            let kitDetail = '';
+            if (star.kitPattern === 'stripes') {
+                kitDetail = `
+                    <rect x="44" y="102" width="14" height="55" fill="${s}" />
+                    <rect x="73" y="102" width="14" height="55" fill="${s}" />
+                    <rect x="102" y="102" width="14" height="55" fill="${s}" />
+                `;
+            } else if (star.kitPattern === 'checkered') {
+                kitDetail = `
+                    <rect x="42" y="104" width="18" height="18" fill="${s}" />
+                    <rect x="78" y="104" width="18" height="18" fill="${s}" />
+                    <rect x="60" y="122" width="18" height="18" fill="${s}" />
+                    <rect x="96" y="122" width="18" height="18" fill="${s}" />
+                `;
+            } else if (star.kitPattern === 'collar') {
+                kitDetail = `
+                    <path d="M55 102 L80 122 L105 102" fill="none" stroke="${s}" stroke-width="7" stroke-linecap="round"/>
+                `;
+            } else {
+                kitDetail = `
+                    <path d="M40 112 Q80 125 120 112" fill="none" stroke="${s}" stroke-width="5"/>
+                `;
+            }
+
+            // Hair back layer (for long hair / afro)
+            let hairBack = '';
+            if (star.hairStyle === 'afro') {
+                hairBack = `
+                    <circle cx="80" cy="60" r="46" fill="${hc}" />
+                    <circle cx="46" cy="52" r="22" fill="${hc}" />
+                    <circle cx="114" cy="52" r="22" fill="${hc}" />
+                    <circle cx="80" cy="28" r="24" fill="${hc}" />
+                `;
+            } else if (star.hairStyle === 'dinhocurls') {
+                hairBack = `
+                    <circle cx="42" cy="75" r="16" fill="${hc}" />
+                    <circle cx="118" cy="75" r="16" fill="${hc}" />
+                    <circle cx="38" cy="92" r="13" fill="${hc}" />
+                    <circle cx="122" cy="92" r="13" fill="${hc}" />
+                `;
+            } else if (star.hairStyle === 'long_bob') {
+                hairBack = `
+                    <path d="M36 55 Q30 90 42 98 L118 98 Q130 90 124 55 Z" fill="${hc}" />
+                `;
+            } else if (star.hairStyle === 'haaland_bun') {
+                hairBack = `
+                    <circle cx="80" cy="18" r="14" fill="${hc}" stroke="#ca8a04" stroke-width="2"/>
+                `;
+            } else if (star.hairStyle === 'top_bun') {
+                hairBack = `
+                    <circle cx="80" cy="19" r="12" fill="${hc}" />
+                `;
+            }
+
+            // Hair front layer
+            let hairFront = '';
+            if (star.hairStyle === 'cr7_spiky') {
+                hairFront = `
+                    <path d="M40 58 Q45 22 68 28 L76 14 L88 25 L102 16 L106 32 Q120 35 120 58 Q100 38 80 40 Q55 38 40 58 Z" fill="${hc}" />
+                `;
+            } else if (star.hairStyle === 'messi' || star.hairStyle === 'quiff' || star.hairStyle === 'swept') {
+                hairFront = `
+                    <path d="M38 60 Q38 24 82 24 Q122 24 122 60 Q106 40 80 43 Q52 42 38 60 Z" fill="${hc}" />
+                    <path d="M60 26 Q80 15 104 28" fill="none" stroke="${hc}" stroke-width="7" stroke-linecap="round"/>
+                `;
+            } else if (star.hairStyle === 'curly_top') {
+                hairFront = `
+                    <path d="M40 56 Q42 30 80 30 Q118 30 120 56 Z" fill="#27272a" />
+                    <circle cx="62" cy="30" r="13" fill="${hc}" />
+                    <circle cx="80" cy="26" r="15" fill="${hc}" />
+                    <circle cx="98" cy="30" r="13" fill="${hc}" />
+                    <circle cx="71" cy="36" r="11" fill="${hc}" />
+                    <circle cx="90" cy="36" r="11" fill="${hc}" />
+                `;
+            } else if (star.hairStyle === 'parted_neat') {
+                hairFront = `
+                    <path d="M38 60 Q38 25 80 25 Q122 25 122 60 Q105 40 82 48 Q62 38 38 60 Z" fill="${hc}" />
+                `;
+            } else if (star.hairStyle === 'curtains') {
+                hairFront = `
+                    <path d="M38 64 Q40 24 80 25 Q120 24 122 64 Q102 44 80 34 Q58 44 38 64 Z" fill="${hc}" />
+                `;
+            } else if (star.hairStyle === 'fade_twist') {
+                hairFront = `
+                    <path d="M44 54 L48 24 L112 24 L116 54 Q80 40 44 54 Z" fill="${hc}" />
+                    <circle cx="58" cy="24" r="7" fill="${hc}" />
+                    <circle cx="72" cy="22" r="8" fill="${hc}" />
+                    <circle cx="88" cy="22" r="8" fill="${hc}" />
+                    <circle cx="102" cy="24" r="7" fill="${hc}" />
+                `;
+            } else {
+                // buzz / default
+                hairFront = `
+                    <path d="M39 58 Q40 25 80 25 Q120 25 121 58 Q102 40 80 40 Q58 40 39 58 Z" fill="${hc}" />
+                `;
+            }
+
+            // Headband or Accessories
+            let accessorySVG = '';
+            if (star.accessory === 'headband_dark') {
+                accessorySVG = `<path d="M39 48 Q80 38 121 48" fill="none" stroke="#0f172a" stroke-width="7"/>`;
+            } else if (star.accessory === 'headband_white') {
+                accessorySVG = `<path d="M39 48 Q80 38 121 48" fill="none" stroke="#ffffff" stroke-width="6"/>`;
+            } else if (star.accessory === 'headband_gold') {
+                accessorySVG = `<path d="M39 48 Q80 38 121 48" fill="none" stroke="#facc15" stroke-width="7"/>`;
+            } else if (star.accessory === 'earring') {
+                accessorySVG = `<circle cx="36" cy="76" r="3.5" fill="#38bdf8" stroke="#ffffff" stroke-width="1"/>`;
+            }
+
+            // Beard & Mouth expression
+            let facialSVG = '';
+            if (star.facial === 'beard_trimmed') {
+                facialSVG = `
+                    <path d="M44 74 Q48 106 80 106 Q112 106 116 74 Q108 96 80 96 Q52 96 44 74 Z" fill="${hc}" opacity="0.88"/>
+                    <path d="M68 87 Q80 95 92 87" fill="none" stroke="#ffffff" stroke-width="3" stroke-linecap="round"/>
+                `;
+            } else if (star.facial === 'beard_full') {
+                facialSVG = `
+                    <path d="M41 70 Q45 110 80 110 Q115 110 119 70 Q108 94 80 94 Q52 94 41 70 Z" fill="${hc}"/>
+                    <path d="M67 86 Q80 96 93 86 Z" fill="#ffffff"/>
+                `;
+            } else if (star.facial === 'goatee') {
+                facialSVG = `
+                    <path d="M68 96 Q80 108 92 96" fill="none" stroke="${hc}" stroke-width="5" stroke-linecap="round"/>
+                    <path d="M68 85 Q80 93 92 85" fill="none" stroke="#7c2d12" stroke-width="3" stroke-linecap="round"/>
+                `;
+            } else if (star.facial === 'stubble') {
+                facialSVG = `
+                    <path d="M48 80 Q54 104 80 104 Q106 104 112 80" fill="none" stroke="${hc}" stroke-width="4" opacity="0.35" stroke-dasharray="3,3"/>
+                    <path d="M69 86 Q80 94 91 86" fill="none" stroke="#7c2d12" stroke-width="3" stroke-linecap="round"/>
+                `;
+            } else if (star.facial === 'big_grin' || star.facial === 'grin') {
+                facialSVG = `
+                    <path d="M65 84 Q80 99 95 84 Z" fill="#ffffff" stroke="#7c2d12" stroke-width="2.5"/>
+                `;
+            } else if (star.facial === 'fierce') {
+                facialSVG = `
+                    <path d="M66 86 L94 86 L90 93 L70 93 Z" fill="#ffffff" stroke="#7c2d12" stroke-width="2"/>
+                `;
+            } else {
+                facialSVG = `
+                    <path d="M68 85 Q80 95 92 85" fill="none" stroke="#7c2d12" stroke-width="3.2" stroke-linecap="round"/>
+                `;
+            }
+
+            // Eyes (wink vs normal cute anime eyes)
+            const leftEye = `
+                <ellipse cx="62" cy="68" rx="7.5" ry="8.5" fill="#0f172a"/>
+                <circle cx="59.5" cy="64.5" r="3" fill="#ffffff"/>
+                <circle cx="64.5" cy="71" r="1.5" fill="#ffffff"/>
+            `;
+            const rightEye = (star.facial === 'wink')
+                ? `<path d="M90 68 Q98 60 106 68" fill="none" stroke="#0f172a" stroke-width="4" stroke-linecap="round"/>`
+                : `
+                <ellipse cx="98" cy="68" rx="7.5" ry="8.5" fill="#0f172a"/>
+                <circle cx="95.5" cy="64.5" r="3" fill="#ffffff"/>
+                <circle cx="100.5" cy="71" r="1.5" fill="#ffffff"/>
+            `;
+
+            const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" width="160" height="160">
+                <defs>
+                    <radialGradient id="bg_${star.id}" cx="50%" cy="45%" r="55%">
+                        <stop offset="0%" stop-color="${p}" stop-opacity="0.55"/>
+                        <stop offset="100%" stop-color="#0f172a" stop-opacity="1"/>
+                    </radialGradient>
+                    <clipPath id="clip_${star.id}">
+                        <circle cx="80" cy="80" r="78"/>
+                    </clipPath>
+                </defs>
+                <g clip-path="url(#clip_${star.id})">
+                    <!-- Glowing Stadium Backdrop -->
+                    <rect width="160" height="160" fill="url(#bg_${star.id})"/>
+                    <circle cx="80" cy="80" r="66" fill="none" stroke="${s}" stroke-opacity="0.2" stroke-width="2"/>
+
+                    <!-- Hair Back Layer -->
+                    ${hairBack}
+
+                    <!-- Jersey & Shoulders -->
+                    <path d="M28 158 C28 112 50 102 80 102 C110 102 132 112 132 158 Z" fill="${p}" stroke="#0f172a" stroke-width="3"/>
+                    ${kitDetail}
+
+                    <!-- Neck -->
+                    <rect x="68" y="92" width="24" height="16" rx="8" fill="${sk}"/>
+
+                    <!-- Ears -->
+                    <circle cx="38" cy="72" r="9" fill="${sk}" stroke="#0f172a" stroke-width="2"/>
+                    <circle cx="122" cy="72" r="9" fill="${sk}" stroke="#0f172a" stroke-width="2"/>
+
+                    <!-- Chibi Head -->
+                    <ellipse cx="80" cy="68" rx="41" ry="37" fill="${sk}" stroke="#0f172a" stroke-width="2.5"/>
+
+                    <!-- Cute Blush Cheeks -->
+                    <ellipse cx="51" cy="78" rx="6.5" ry="3.8" fill="#fb7185" opacity="0.55"/>
+                    <ellipse cx="109" cy="78" rx="6.5" ry="3.8" fill="#fb7185" opacity="0.55"/>
+
+                    <!-- Eyes & Eyebrows -->
+                    ${leftEye}
+                    ${rightEye}
+                    <path d="M53 56 Q62 52 70 56" fill="none" stroke="${hc}" stroke-width="3.2" stroke-linecap="round"/>
+                    <path d="M90 56 Q98 52 107 56" fill="none" stroke="${hc}" stroke-width="3.2" stroke-linecap="round"/>
+
+                    <!-- Facial Hair & Mouth -->
+                    ${facialSVG}
+
+                    <!-- Hair Front Layer & Accessories -->
+                    ${hairFront}
+                    ${accessorySVG}
+
+                    <!-- Jersey Number Badge -->
+                    <circle cx="122" cy="134" r="16" fill="#0f172a" stroke="${s}" stroke-width="2.5"/>
+                    <text x="122" y="139" text-anchor="middle" fill="#ffffff" font-family="sans-serif" font-weight="900" font-size="14">#${star.number}</text>
+                </g>
+            </svg>`;
+
+            return 'data:image/svg+xml;utf8,' + encodeURIComponent(svg);
+        }
+
+        function initAllEmbeddedPortraits() {
+            STARS_DB.forEach(star => {
+                const svgUrl = buildEmbeddedChibiSVG(star);
+                const img = new Image();
+                img.src = svgUrl;
+                starPortraits[star.id] = {
+                    status: 'done',
+                    url: svgUrl,
+                    imgObj: img
+                };
+            });
+        }
+
+        // Synchronously bake all 15 Chibi Star portraits right now!
+        initAllEmbeddedPortraits();
+
+        function renderAvatarHTML(star, size = 64, teamBorderColor = null) {
+            const borderCol = teamBorderColor || star.jerseyPrimary;
+            const pState = starPortraits[star.id];
+            return `
+            <div style="width:${size}px;height:${size}px;border-color:${borderCol};" class="rounded-full overflow-hidden border-[3px] bg-slate-900 shadow-inner relative shrink-0">
+                <img src="${pState.url}" alt="${star.name}" class="w-full h-full object-cover" />
+                <div class="absolute inset-0 rounded-full ring-1 ring-inset ring-white/30 pointer-events-none"></div>
+            </div>`;
+        }
+
+        /* ============================================================================
+         * 3. SOUND SYNTHESIS ENGINE (Web Audio API 免外部音效檔)
+         * ============================================================================ */
+        let soundEnabled = true;
+        let audioCtx = null;
+
+        function initAudio() {
+            if (!audioCtx) {
+                const AudioContext = window.AudioContext || window.webkitAudioContext;
+                if (AudioContext) audioCtx = new AudioContext();
+            }
+            if (audioCtx && audioCtx.state === 'suspended') {
+                audioCtx.resume();
+            }
+        }
+
+        function toggleSound() {
+            soundEnabled = !soundEnabled;
+            document.getElementById('btnSoundToggle').textContent = soundEnabled ? '🔊' : '🔇';
+        }
+
+        function playSFX(type) {
+            if (!soundEnabled) return;
+            try {
+                initAudio();
+                if (!audioCtx) return;
+                const now = audioCtx.currentTime;
+
+                if (type === 'clack') {
+                    // Marble collision sound
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'triangle';
+                    osc.frequency.setValueAtTime(520, now);
+                    osc.frequency.exponentialRampToValueAtTime(140, now + 0.06);
+                    gain.gain.setValueAtTime(0.25, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.06);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.06);
+                } else if (type === 'kick') {
+                    // Ball kick thump
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(220, now);
+                    osc.frequency.exponentialRampToValueAtTime(55, now + 0.12);
+                    gain.gain.setValueAtTime(0.4, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.12);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.12);
+                } else if (type === 'skill') {
+                    // Anime power-up chime
+                    [440, 554, 659, 880].forEach((freq, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'sawtooth';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.05);
+                        gain.gain.setValueAtTime(0.15, now + idx * 0.05);
+                        gain.gain.exponentialRampToValueAtTime(0.008, now + idx * 0.05 + 0.22);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + idx * 0.05);
+                        osc.stop(now + idx * 0.05 + 0.22);
+                    });
+                } else if (type === 'goal') {
+                    // Stadium fanfare chord
+                    [261.6, 329.6, 392.0, 523.2].forEach((freq, idx) => {
+                        const osc = audioCtx.createOscillator();
+                        const gain = audioCtx.createGain();
+                        osc.type = 'triangle';
+                        osc.frequency.setValueAtTime(freq, now + idx * 0.06);
+                        gain.gain.setValueAtTime(0.25, now + idx * 0.06);
+                        gain.gain.exponentialRampToValueAtTime(0.005, now + 0.9);
+                        osc.connect(gain);
+                        gain.connect(audioCtx.destination);
+                        osc.start(now + idx * 0.06);
+                        osc.stop(now + 0.9);
+                    });
+                } else if (type === 'whistle') {
+                    const osc = audioCtx.createOscillator();
+                    const gain = audioCtx.createGain();
+                    osc.type = 'sine';
+                    osc.frequency.setValueAtTime(2800, now);
+                    osc.frequency.setValueAtTime(2950, now + 0.08);
+                    gain.gain.setValueAtTime(0.2, now);
+                    gain.gain.exponentialRampToValueAtTime(0.01, now + 0.35);
+                    osc.connect(gain);
+                    gain.connect(audioCtx.destination);
+                    osc.start(now);
+                    osc.stop(now + 0.35);
+                }
+            } catch (e) {
+                // Ignore audio context restrictions
+            }
+        }
+
+        /* ============================================================================
+         * 4. SQUAD BUILDER & UI STATE MANAGEMENT (15人圖鑑與隊伍編成)
+         * ============================================================================ */
+        let currentScreen = 'squad';
+        let gameMode = '1P';       // '1P' (vs AI) or '2P' (Local 2-Player)
+        let playStyle = 'TURN';    // 'TURN' (回合制) or 'REALTIME' (即時制)
+        let selectingTeam = 1;     // 1 = Blue Team, 2 = Red Team
+        let currentRoleFilter = 'ALL';
+
+        // Default starting 3v3 lineups
+        let teamP1Ids = ['messi', 'mbappe', 'vandijk'];
+        let teamP2Ids = ['cr7', 'haaland', 'modric'];
+
+        function switchScreen(screen) {
+            currentScreen = screen;
+            const sSquad = document.getElementById('screenSquad');
+            const sMatch = document.getElementById('screenMatch');
+            const btnSquad = document.getElementById('btnNavSquad');
+            const btnMatch = document.getElementById('btnNavMatch');
+
+            if (screen === 'squad') {
+                sSquad.classList.remove('hidden');
+                sMatch.classList.add('hidden');
+                sMatch.classList.remove('flex');
+                btnSquad.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-emerald-500 text-slate-950 shadow-md transition';
+                btnMatch.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition';
+                renderSquadScreen();
+            } else {
+                // Ensure both teams have 3 players
+                if (teamP1Ids.length < 3 || teamP2Ids.length < 3) {
+                    autoFillTeams(true);
+                }
+                sSquad.classList.add('hidden');
+                sMatch.classList.remove('hidden');
+                sMatch.classList.add('flex');
+                btnMatch.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-emerald-500 text-slate-950 shadow-md transition';
+                btnSquad.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-slate-800 hover:bg-slate-700 text-slate-200 border border-slate-700 transition';
+                initMatchArena();
+            }
+        }
+
+        function setGameMode(mode) {
+            gameMode = mode;
+            const b1 = document.getElementById('mode1P');
+            const b2 = document.getElementById('mode2P');
+            if (mode === '1P') {
+                b1.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-cyan-500 text-slate-950 transition';
+                b2.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition';
+            } else {
+                b2.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-rose-500 text-white transition';
+                b1.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition';
+            }
+            document.getElementById('redTeamLabel').textContent = mode === '1P' ? 'RED 紅隊 (AI)' : 'RED 紅隊 (P2)';
+        }
+
+        function setPlayStyle(style) {
+            playStyle = style;
+            const bTurn = document.getElementById('playStyleTurn');
+            const bReal = document.getElementById('playStyleReal');
+            if (style === 'TURN') {
+                bTurn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-amber-400 text-slate-950 transition';
+                bReal.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition';
+            } else {
+                bReal.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold bg-amber-400 text-slate-950 transition';
+                bTurn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-bold text-slate-400 hover:text-white transition';
+            }
+        }
+
+        function setSelectingTeam(teamNum) {
+            selectingTeam = teamNum;
+            const box1 = document.getElementById('teamBoxP1');
+            const box2 = document.getElementById('teamBoxP2');
+            const badge1 = document.getElementById('badgeSelectP1');
+            const badge2 = document.getElementById('badgeSelectP2');
+
+            if (teamNum === 1) {
+                box1.className = 'cursor-pointer rounded-xl p-3 bg-sky-950/40 border-2 border-sky-400 transition';
+                box2.className = 'cursor-pointer rounded-xl p-3 bg-rose-950/30 border-2 border-slate-800 hover:border-rose-500/60 transition';
+                badge1.classList.remove('hidden');
+                badge2.classList.add('hidden');
+            } else {
+                box2.className = 'cursor-pointer rounded-xl p-3 bg-rose-950/40 border-2 border-rose-500 transition';
+                box1.className = 'cursor-pointer rounded-xl p-3 bg-sky-950/30 border-2 border-slate-800 hover:border-sky-400/60 transition';
+                badge2.classList.remove('hidden');
+                badge1.classList.add('hidden');
+            }
+        }
+
+        function filterStars(role) {
+            currentRoleFilter = role;
+            ['ALL', 'SPEED', 'POWER', 'TECH'].forEach(r => {
+                const btn = document.getElementById('filter' + r);
+                if (r === role) {
+                    btn.className = 'px-2.5 py-1 rounded-lg bg-emerald-500 text-slate-950 font-bold';
+                } else {
+                    btn.className = 'px-2.5 py-1 rounded-lg bg-slate-800 text-slate-400 hover:text-white font-bold';
+                }
+            });
+            renderStarsGrid();
+        }
+
+        function toggleStarInTeam(starId) {
+            playSFX('clack');
+            const targetArr = selectingTeam === 1 ? teamP1Ids : teamP2Ids;
+            const idx = targetArr.indexOf(starId);
+
+            if (idx !== -1) {
+                targetArr.splice(idx, 1);
+            } else {
+                if (targetArr.length >= 3) {
+                    targetArr.shift(); // Replace oldest if already 3
+                }
+                targetArr.push(starId);
+            }
+            renderSquadScreen();
+        }
+
+        function autoFillTeams(onlyFillMissing = false) {
+            playSFX('clack');
+            const allIds = STARS_DB.map(s => s.id);
+            const shuffled = [...allIds].sort(() => Math.random() - 0.5);
+
+            if (!onlyFillMissing) {
+                teamP1Ids = shuffled.slice(0, 3);
+                teamP2Ids = shuffled.slice(3, 6);
+            } else {
+                for (let id of shuffled) {
+                    if (teamP1Ids.length < 3 && !teamP1Ids.includes(id)) teamP1Ids.push(id);
+                }
+                for (let id of shuffled) {
+                    if (teamP2Ids.length < 3 && !teamP2Ids.includes(id) && !teamP1Ids.includes(id)) teamP2Ids.push(id);
+                }
+            }
+            renderSquadScreen();
+        }
+
+        function renderSquadScreen() {
+            // Render P1 & P2 lineup slots
+            renderTeamSlots('lineupSlotsP1', teamP1Ids, 1, '#38bdf8');
+            renderTeamSlots('lineupSlotsP2', teamP2Ids, 2, '#f43f5e');
+            document.getElementById('countP1').textContent = `${teamP1Ids.length} / 3 人`;
+            document.getElementById('countP2').textContent = `${teamP2Ids.length} / 3 人`;
+            renderStarsGrid();
+        }
+
+        function renderTeamSlots(containerId, idsArray, teamNum, color) {
+            const container = document.getElementById(containerId);
+            let html = '';
+            for (let i = 0; i < 3; i++) {
+                const starId = idsArray[i];
+                if (starId) {
+                    const star = STARS_DB.find(s => s.id === starId);
+                    html += `
+                    <div class="flex items-center gap-2 bg-slate-900/90 border border-slate-700/80 rounded-xl p-1.5">
+                        <div class="shrink-0">${renderAvatarHTML(star, 38, color)}</div>
+                        <div class="min-w-0 flex-1">
+                            <div class="text-xs font-black text-white truncate">${star.name}</div>
+                            <div class="text-[10px] text-amber-300 truncate">${star.skillName}</div>
+                        </div>
+                    </div>`;
+                } else {
+                    html += `
+                    <div class="flex items-center justify-center h-[50px] bg-slate-950/50 border border-dashed border-slate-700 rounded-xl text-xs text-slate-500">
+                        + 選擇球星
+                    </div>`;
+                }
+            }
+            container.innerHTML = html;
+        }
+
+        function renderStarsGrid() {
+            const grid = document.getElementById('starsGrid');
+            const filtered = STARS_DB.filter(s => currentRoleFilter === 'ALL' || s.role === currentRoleFilter);
+
+            grid.innerHTML = filtered.map(star => {
+                const inP1 = teamP1Ids.includes(star.id);
+                const inP2 = teamP2Ids.includes(star.id);
+                let borderClass = 'border-slate-800 hover:border-slate-600';
+                if (inP1) borderClass = 'selected-p1 border-sky-400';
+                else if (inP2) borderClass = 'selected-p2 border-rose-500';
+
+                const roleBadgeColor = star.role === 'SPEED' ? 'bg-cyan-500/20 text-cyan-300 border-cyan-500/30'
+                    : star.role === 'POWER' ? 'bg-rose-500/20 text-rose-300 border-rose-500/30'
+                    : 'bg-amber-500/20 text-amber-300 border-amber-500/30';
+
+                return `
+                <div onclick="toggleStarInTeam('${star.id}')" class="star-card cursor-pointer bg-slate-900/95 border-2 ${borderClass} rounded-2xl p-3 flex flex-col justify-between relative overflow-hidden">
+                    <!-- Top Badges -->
+                    <div class="flex items-center justify-between gap-1 z-10">
+                        <span class="text-[10px] font-bold px-2 py-0.5 rounded-md border ${roleBadgeColor}">
+                            ${star.roleName}
+                        </span>
+                        <div class="flex items-center gap-1">
+                            ${inP1 ? '<span class="px-1.5 py-0.5 text-[10px] font-black rounded bg-sky-400 text-slate-950">藍隊</span>' : ''}
+                            ${inP2 ? '<span class="px-1.5 py-0.5 text-[10px] font-black rounded bg-rose-500 text-white">紅隊</span>' : ''}
+                            <span class="text-xs font-black text-slate-400">#${star.number}</span>
+                        </div>
+                    </div>
+
+                    <!-- Center AI Chibi Marble Avatar -->
+                    <div class="my-2.5 flex flex-col items-center">
+                        <div class="relative">
+                            ${renderAvatarHTML(star, 76)}
+                        </div>
+                        <h3 class="mt-1.5 font-black text-base text-white">${star.name}</h3>
+                        <p class="text-[11px] text-slate-400">${star.enName} · ${star.teamName}</p>
+                    </div>
+
+                    <!-- Stats Bars -->
+                    <div class="space-y-1 text-[11px] bg-slate-950/70 p-2 rounded-xl border border-slate-800/80">
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-400">速度 SPD</span>
+                            <div class="w-20 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-cyan-400" style="width:${star.stats.spd}%"></div>
+                            </div>
+                            <span class="font-bold text-cyan-300">${star.stats.spd}</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-400">力量 POW</span>
+                            <div class="w-20 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-rose-400" style="width:${star.stats.pow}%"></div>
+                            </div>
+                            <span class="font-bold text-rose-300">${star.stats.pow}</span>
+                        </div>
+                        <div class="flex items-center justify-between">
+                            <span class="text-slate-400">技巧 TEC</span>
+                            <div class="w-20 h-1.5 bg-slate-800 rounded-full overflow-hidden">
+                                <div class="h-full bg-amber-400" style="width:${star.stats.tec}%"></div>
+                            </div>
+                            <span class="font-bold text-amber-300">${star.stats.tec}</span>
+                        </div>
+                    </div>
+
+                    <!-- Special Skill Box -->
+                    <div class="mt-2 pt-2 border-t border-slate-800">
+                        <div class="text-xs font-black text-amber-300 flex items-center gap-1">
+                            <span>🔥 ${star.skillName}</span>
+                        </div>
+                        <p class="text-[11px] text-slate-400 leading-snug mt-0.5 line-clamp-2">${star.skillDesc}</p>
+                    </div>
+                </div>`;
+            }).join('');
+        }
+
+        function startMatchFromSquad() {
+            playSFX('whistle');
+            switchScreen('match');
+        }
+
+        /* ============================================================================
+         * 5. VERTICAL PITCH & BALANCED PHYSICS ENGINE (直向大球場 + 平衡物理必殺技)
+         * ============================================================================ */
+        const canvas = document.getElementById('gameCanvas');
+        const ctx = canvas.getContext('2d');
+
+        // Logical vertical pitch coordinates (680 x 1020)
+        const CW = 680;
+        const CH = 1020;
+        const PITCH = {
+            left: 44,
+            right: 636,
+            top: 64,
+            bottom: 956,
+            goalLeft: 230,
+            goalRight: 450,
+            goalDepth: 46
+        };
+
+        let marbles = [];
+        let ball = null;
+        let particles = [];
+        let shockwaves = [];
+        let floatingTexts = [];
+
+        let scoreP1 = 0;
+        let scoreP2 = 0;
+        const WIN_SCORE = 3;
+        let matchTimeRemaining = 150; // 2:30 in seconds
+        let lastSecondTick = 0;
+
+        let currentTurn = 1; // 1 = Blue (Bottom, attacks UP), 2 = Red (Top, attacks DOWN)
+        let turnPhase = 'AIMING'; // 'AIMING', 'MOVING', 'GOAL_CELEBRATION', 'ENDED'
+        let aiThinkTimer = 0;
+
+        // Slingshot Drag State
+        let isDragging = false;
+        let selectedMarble = null;
+        let dragCurrent = { x: 0, y: 0 };
+        let skillPrimed = false;
+        // Start at 50% SP so skills require tactical build-up instead of turn-1 spam
+        let teamSP = { 1: 50, 2: 50 };
+
+        function initMatchArena() {
+            scoreP1 = 0;
+            scoreP2 = 0;
+            teamSP = { 1: 50, 2: 50 };
+            skillPrimed = false;
+            matchTimeRemaining = 150;
+            currentTurn = 1;
+            turnPhase = 'AIMING';
+            document.getElementById('matchEndModal').classList.add('hidden');
+            updateScoreHUD();
+            updateSkillButtonUI();
+            spawnEntitiesForKickoff(1);
+            renderHudTeamAvatars();
+        }
+
+        function resetMatch() {
+            playSFX('whistle');
+            initMatchArena();
+        }
+
+        function resetPositionsKickoff() {
+            playSFX('whistle');
+            spawnEntitiesForKickoff(currentTurn);
+            turnPhase = 'AIMING';
+        }
+
+        function renderHudTeamAvatars() {
+            const c1 = document.getElementById('hudAvatarsP1');
+            const c2 = document.getElementById('hudAvatarsP2');
+            c1.innerHTML = teamP1Ids.map(id => {
+                const st = STARS_DB.find(s => s.id === id);
+                return `<div title="${st.name}">${renderAvatarHTML(st, 26, '#38bdf8')}</div>`;
+            }).join('');
+            c2.innerHTML = teamP2Ids.map(id => {
+                const st = STARS_DB.find(s => s.id === id);
+                return `<div title="${st.name}">${renderAvatarHTML(st, 26, '#f43f5e')}</div>`;
+            }).join('');
+        }
+
+        function spawnEntitiesForKickoff(kickoffTeam = 1) {
+            marbles = [];
+            particles = [];
+            shockwaves = [];
+
+            // Vertical pitch formations:
+            // Blue Team (P1) defends Bottom Goal (y = 956) and attacks Top Goal (y = 64)
+            const p1Coords = [
+                { x: CW / 2, y: 815 }, // Sweeper / GK
+                { x: 205, y: 650 },    // Left Forward
+                { x: 475, y: 650 }     // Right Forward
+            ];
+            // Red Team (P2/AI) defends Top Goal (y = 64) and attacks Bottom Goal (y = 956)
+            const p2Coords = [
+                { x: CW / 2, y: 205 }, // Sweeper / GK
+                { x: 205, y: 370 },    // Left Forward
+                { x: 475, y: 370 }     // Right Forward
+            ];
+
+            teamP1Ids.forEach((id, idx) => {
+                const star = STARS_DB.find(s => s.id === id);
+                marbles.push(createMarbleEntity(star, 1, p1Coords[idx].x, p1Coords[idx].y));
+            });
+
+            teamP2Ids.forEach((id, idx) => {
+                const star = STARS_DB.find(s => s.id === id);
+                marbles.push(createMarbleEntity(star, 2, p2Coords[idx].x, p2Coords[idx].y));
+            });
+
+            // Football at center of vertical pitch
+            ball = {
+                x: CW / 2,
+                y: CH / 2,
+                vx: 0,
+                vy: 0,
+                radius: 19,
+                mass: 0.58,
+                restitution: 0.86,
+                spin: 0,          // Magnus curve spin (rad/frame)
+                waveSpin: false,  // Ronaldinho S-wave oscillation
+                knuckle: false,   // CR7 knuckleball jitter
+                trail: [],
+                fireball: false
+            };
+
+            if (marbles.length > 0) {
+                updateBottomStarInspector(marbles[0]);
+            }
+            updateTurnIndicators();
+        }
+
+        function createMarbleEntity(star, team, x, y) {
+            const baseRadius = 30;
+            const mass = 1.2 + (star.stats.pow - 80) * 0.015;
+            return {
+                star,
+                team,
+                x,
+                y,
+                vx: 0,
+                vy: 0,
+                baseRadius,
+                radius: baseRadius,
+                mass,
+                baseMass: mass,
+                restitution: 0.82,
+                activeSkillEffect: null,
+                skillTimer: 0,
+                turboBouncesLeft: 0,
+                doubleStrikeReady: false
+            };
+        }
+
+        function updateBottomStarInspector(marble) {
+            if (!marble) return;
+            const st = marble.star;
+            const borderCol = marble.team === 1 ? '#38bdf8' : '#f43f5e';
+            document.getElementById('activeStarAvatar').innerHTML = renderAvatarHTML(st, 44, borderCol);
+            document.getElementById('activeStarName').textContent = `${st.name} (${st.skillName})`;
+            document.getElementById('activeStarNum').textContent = `#${st.number}`;
+            document.getElementById('activeStarSkillDesc').textContent = st.skillDesc;
+        }
+
+        function toggleSkillPrime() {
+            const activeTeam = (gameMode === '2P') ? currentTurn : 1;
+            if (teamSP[activeTeam] < 100) {
+                spawnFloatingText(CW / 2, CH - 60, '⚡ 必殺能量未滿 (撞擊足球可儲氣)!', '#facc15');
+                return;
+            }
+            skillPrimed = !skillPrimed;
+            playSFX('clack');
+            updateSkillButtonUI();
+        }
+
+        function updateSkillButtonUI() {
+            const btn = document.getElementById('btnToggleSkill');
+            const spText = document.getElementById('skillChargeText');
+            const activeTeam = (gameMode === '2P') ? currentTurn : 1;
+            const spVal = Math.min(100, Math.floor(teamSP[activeTeam]));
+            spText.textContent = `SP ${spVal}%`;
+
+            if (skillPrimed && spVal >= 100) {
+                btn.className = 'btn-arcade skill-ready-glow px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm bg-gradient-to-r from-rose-500 via-amber-400 to-yellow-300 text-slate-950 flex items-center gap-1.5';
+                btn.firstElementChild.textContent = '🔥 必殺技：已開啟！';
+            } else if (spVal >= 100) {
+                btn.className = 'btn-arcade px-4 py-2.5 rounded-xl font-black text-xs sm:text-sm bg-gradient-to-r from-amber-400 to-orange-500 text-slate-950 flex items-center gap-1.5';
+                btn.firstElementChild.textContent = '🔥 必殺技：待命';
+            } else {
+                btn.className = 'px-4 py-2.5 rounded-xl font-bold text-xs sm:text-sm bg-slate-800 text-slate-400 border border-slate-700 flex items-center gap-1.5';
+                btn.firstElementChild.textContent = '⚡ 儲氣中';
+            }
+        }
+
+        function updateTurnIndicators() {
+            const b1 = document.getElementById('turnBadgeP1');
+            const b2 = document.getElementById('turnBadgeP2');
+            if (playStyle === 'REALTIME') {
+                b1.classList.remove('hidden');
+                b1.textContent = '即時混戰';
+                b2.classList.remove('hidden');
+                b2.textContent = '即時混戰';
+                return;
+            }
+            if (currentTurn === 1) {
+                b1.classList.remove('hidden');
+                b1.textContent = '藍隊回合';
+                b2.classList.add('hidden');
+            } else {
+                b1.classList.add('hidden');
+                b2.classList.remove('hidden');
+                b2.textContent = gameMode === '1P' ? 'AI 思考中...' : '紅隊回合';
+            }
+            updateSkillButtonUI();
+        }
+
+        function updateScoreHUD() {
+            document.getElementById('scoreP1').textContent = scoreP1;
+            document.getElementById('scoreP2').textContent = scoreP2;
+        }
+
+        /* ============================================================================
+         * 6. INTERACTIVE SLINGSHOT INPUT CONTROLS (滑鼠與觸控拉弓彈射操控)
+         * ============================================================================ */
+        function getCanvasPointerPos(evt) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = evt.touches && evt.touches.length > 0 ? evt.touches[0].clientX : evt.clientX;
+            const clientY = evt.touches && evt.touches.length > 0 ? evt.touches[0].clientY : evt.clientY;
+            const scaleX = CW / rect.width;
+            const scaleY = CH / rect.height;
+            return {
+                x: (clientX - rect.left) * scaleX,
+                y: (clientY - rect.top) * scaleY
+            };
+        }
+
+        function canControlMarble(m) {
+            if (turnPhase === 'GOAL_CELEBRATION' || turnPhase === 'ENDED') return false;
+            if (playStyle === 'REALTIME') {
+                return gameMode === '2P' || m.team === 1;
+            }
+            // TURN mode
+            if (turnPhase !== 'AIMING') return false;
+            if (m.team !== currentTurn) return false;
+            if (gameMode === '1P' && m.team === 2) return false;
+            return true;
+        }
+
+        canvas.addEventListener('pointerdown', (e) => {
+            if (currentScreen !== 'match') return;
+            initAudio();
+            const pos = getCanvasPointerPos(e);
+
+            // Find closest controllable marble within generous touch radius
+            let bestMarble = null;
+            let bestDist = 9999;
+            for (const m of marbles) {
+                const d = Math.hypot(pos.x - m.x, pos.y - m.y);
+                if (d <= m.radius + 24 && d < bestDist) {
+                    if (canControlMarble(m)) {
+                        bestDist = d;
+                        bestMarble = m;
+                    } else {
+                        updateBottomStarInspector(m);
+                    }
+                }
+            }
+
+            if (bestMarble) {
+                isDragging = true;
+                selectedMarble = bestMarble;
+                dragCurrent = { x: pos.x, y: pos.y };
+                updateBottomStarInspector(bestMarble);
+                if (canvas.setPointerCapture && e.pointerId !== undefined) {
+                    try { canvas.setPointerCapture(e.pointerId); } catch (err) {}
+                }
+            }
+        });
+
+        canvas.addEventListener('pointermove', (e) => {
+            if (!isDragging || !selectedMarble) return;
+            dragCurrent = getCanvasPointerPos(e);
+        });
+
+        function handlePointerRelease(e) {
+            if (!isDragging || !selectedMarble) return;
+            const pullDx = selectedMarble.x - dragCurrent.x;
+            const pullDy = selectedMarble.y - dragCurrent.y;
+            const pullDist = Math.hypot(pullDx, pullDy);
+
+            if (pullDist > 12) {
+                executeMarbleShot(selectedMarble, pullDx, pullDy, skillPrimed);
+            }
+            isDragging = false;
+            selectedMarble = null;
+        }
+
+        canvas.addEventListener('pointerup', handlePointerRelease);
+        canvas.addEventListener('pointercancel', () => {
+            isDragging = false;
+            selectedMarble = null;
+        });
+
+        /* ============================================================================
+         * 7. BALANCED SPECIAL SKILLS & SHOT EXECUTION (真實物理角度・絕不強制必入)
+         * ============================================================================ */
+        function executeMarbleShot(marble, pullDx, pullDy, useSkill) {
+            const maxPull = 170;
+            const dist = Math.min(Math.hypot(pullDx, pullDy), maxPull);
+            const angle = Math.atan2(pullDy, pullDx);
+
+            // Speed calculation based on Star's SPD stat
+            const spdMultiplier = 0.125 + (marble.star.stats.spd - 80) * 0.002;
+            let launchSpeed = dist * spdMultiplier;
+
+            // Reset temporary size/mass on turn start
+            marble.radius = marble.baseRadius;
+            marble.mass = marble.baseMass;
+            marble.activeSkillEffect = null;
+            marble.turboBouncesLeft = 0;
+            marble.doubleStrikeReady = false;
+
+            if (useSkill && teamSP[marble.team] >= 100) {
+                teamSP[marble.team] = 0;
+                skillPrimed = false;
+                updateSkillButtonUI();
+                playSFX('skill');
+                showSkillCutIn(marble);
+
+                const stType = marble.star.skillType;
+                marble.activeSkillEffect = stType;
+                marble.skillTimer = 110;
+
+                if (stType === 'SONIC_DASH') {
+                    // Mbappé: Balanced 1.36x straight line speed boost
+                    launchSpeed *= 1.36;
+                } else if (stType === 'SUPER_CANNON') {
+                    // CR7: 1.20x launch power + heavy knuckle transfer on impact
+                    launchSpeed *= 1.20;
+                } else if (stType === 'GIANT_WALL') {
+                    // Van Dijk: Balanced 1.32x size & 1.75x mass
+                    marble.radius = marble.baseRadius * 1.32;
+                    marble.mass = marble.baseMass * 1.75;
+                    launchSpeed *= 1.08;
+                } else if (stType === 'VIKING_SMASH') {
+                    // Haaland: 1.6x mass + close-range body-check shockwave (does NOT push ball to goal)
+                    marble.mass = marble.baseMass * 1.6;
+                    launchSpeed *= 1.18;
+                    triggerShockwave(marble.x, marble.y, marble.team, 110);
+                } else if (stType === 'SHOCKWAVE_PUSH') {
+                    // Bellingham: Pushes rival marbles around him to clear a lane
+                    launchSpeed *= 1.15;
+                    triggerShockwave(marble.x, marble.y, marble.team, 145);
+                } else if (stType === 'TELEKINESIS_PASS') {
+                    // Modrić: Tactical wind slipstream nudges ball gently ALONG Modrić's aim direction (not toward goal!)
+                    launchSpeed *= 1.12;
+                    ball.vx += Math.cos(angle) * 6.5;
+                    ball.vy += Math.sin(angle) * 6.5;
+                    shockwaves.push({ x: ball.x, y: ball.y, r: 8, maxR: 60, alpha: 1, color: '#38bdf8' });
+                } else if (stType === 'LASER_GUIDE') {
+                    // De Bruyne: Precision high-velocity shot (also gets bounce preview while aiming)
+                    launchSpeed *= 1.22;
+                } else if (stType === 'TURBO_BOUNCE') {
+                    // Vinícius Jr: First wall bounce keeps 100% speed
+                    launchSpeed *= 1.18;
+                    marble.turboBouncesLeft = 2;
+                } else if (stType === 'DOUBLE_STRIKE') {
+                    // Lewandowski: Follows through after ball impact
+                    marble.doubleStrikeReady = true;
+                    launchSpeed *= 1.15;
+                } else {
+                    launchSpeed *= 1.15;
+                }
+            } else {
+                playSFX('kick');
+            }
+
+            marble.vx = Math.cos(angle) * launchSpeed;
+            marble.vy = Math.sin(angle) * launchSpeed;
+
+            if (playStyle === 'TURN') {
+                turnPhase = 'MOVING';
+            }
+        }
+
+        function triggerShockwave(x, y, team, radiusMax = 130) {
+            shockwaves.push({
+                x, y, r: 15, maxR: radiusMax, alpha: 1.0,
+                color: team === 1 ? '#38bdf8' : '#fb7185'
+            });
+
+            for (const other of marbles) {
+                if (other.team !== team) {
+                    const dx = other.x - x;
+                    const dy = other.y - y;
+                    const d = Math.hypot(dx, dy);
+                    if (d < radiusMax && d > 0) {
+                        const force = (radiusMax - d) * 0.09;
+                        other.vx += (dx / d) * force;
+                        other.vy += (dy / d) * force;
+                    }
+                }
+            }
+        }
+
+        // Physics-authentic skill effects on ball impact (NO auto-aiming to goal!)
+        function applyOnBallHitSkill(marble) {
+            const st = marble.activeSkillEffect;
+            if (!st) return;
+
+            // Determine natural spin direction based on off-center hit or horizontal position
+            const cross = (marble.vx * (ball.y - marble.y)) - (marble.vy * (ball.x - marble.x));
+            const naturalSign = Math.abs(cross) > 5 ? Math.sign(cross) : (ball.x < CW / 2 ? 1 : -1);
+
+            if (st === 'SUPER_CANNON') {
+                // CR7: Amplifies the TRUE collision velocity by 1.28x + knuckleball effect
+                ball.vx *= 1.28;
+                ball.vy *= 1.28;
+                ball.knuckle = true;
+                ball.fireball = true;
+                spawnFloatingText(ball.x, ball.y - 24, '💥 SIUUUU 電梯重炮!', '#f43f5e');
+            } else if (st === 'MAGNET_CURVE' || st === 'FINESSE_CURVE' || st === 'GOLDEN_BEND') {
+                // Messi / Son / Beckham: Imparts realistic Magnus curve spin along the actual shot direction
+                ball.vx *= 1.16;
+                ball.vy *= 1.16;
+                ball.spin = naturalSign * 0.026;
+                ball.fireball = true;
+                spawnFloatingText(ball.x, ball.y - 24, `✨ ${marble.star.skillName}!`, '#facc15');
+            } else if (st === 'RAINBOW_FLICK') {
+                // Neymar: Agile spin + speed boost along impact vector
+                ball.vx *= 1.15;
+                ball.vy *= 1.15;
+                ball.spin = naturalSign * 0.032;
+                ball.fireball = true;
+                spawnFloatingText(ball.x, ball.y - 24, '🌈 森巴彩虹弧線!', '#fde047');
+            } else if (st === 'ELASTICO_MAGIC') {
+                // Ronaldinho: S-curve wave spin along the ball's true velocity vector
+                ball.vx *= 1.15;
+                ball.vy *= 1.15;
+                ball.waveSpin = true;
+                ball.fireball = true;
+                spawnFloatingText(ball.x, ball.y - 24, '🪄 牛尾巴魔幻弧線!', '#facc15');
+            } else if (st === 'DOUBLE_STRIKE' && marble.doubleStrikeReady) {
+                // Lewandowski: Retains 75% of his own forward momentum to follow up for rebounds
+                marble.doubleStrikeReady = false;
+                marble.vx *= 1.35;
+                marble.vy *= 1.35;
+                ball.vx *= 1.18;
+                ball.vy *= 1.18;
+                ball.fireball = true;
+                spawnFloatingText(ball.x, ball.y - 24, '⚡ 連環跟進射門!', '#38bdf8');
+            }
+
+            // Consume offensive on-hit skill so it only triggers once per shot
+            if (st !== 'GIANT_WALL' && st !== 'TURBO_BOUNCE' && st !== 'SONIC_DASH') {
+                marble.activeSkillEffect = null;
+            }
+        }
+
+        function showSkillCutIn(marble) {
+            const overlay = document.getElementById('canvasOverlay');
+            const bgGrad = marble.team === 1
+                ? 'from-sky-600/90 via-blue-900/90 to-transparent border-sky-300'
+                : 'from-rose-600/90 via-red-900/90 to-transparent border-rose-300';
+
+            overlay.innerHTML = `
+                <div class="animate-goal flex items-center gap-4 px-6 py-3 rounded-2xl bg-gradient-to-r ${bgGrad} border-2 shadow-2xl">
+                    <div class="shrink-0">${renderAvatarHTML(marble.star, 64, '#facc15')}</div>
+                    <div>
+                        <div class="text-xs font-black text-amber-300 tracking-widest uppercase">${marble.star.name} 必殺技發動！</div>
+                        <div class="text-2xl sm:text-3xl font-black text-white drop-shadow">${marble.star.skillName}</div>
+                    </div>
+                </div>
+            `;
+            setTimeout(() => {
+                if (turnPhase !== 'GOAL_CELEBRATION') overlay.innerHTML = '';
+            }, 1350);
+        }
+
+        function spawnFloatingText(x, y, text, color = '#ffffff') {
+            floatingTexts.push({ x, y, text, color, alpha: 1.0, vy: -1.2 });
+        }
+
+        /* ============================================================================
+         * 8. SMART AI OPPONENT LOGIC (直向球場 AI：由上往下進攻藍隊下龍門)
+         * ============================================================================ */
+        function executeAITurn() {
+            if (turnPhase !== 'AIMING' || currentTurn !== 2 || gameMode !== '1P') return;
+
+            const redMarbles = marbles.filter(m => m.team === 2);
+            if (redMarbles.length === 0) return;
+
+            // AI attacks the Bottom Goal (y = PITCH.bottom)
+            let bestScore = -9999;
+            let chosenMarble = redMarbles[0];
+            let targetPoint = { x: ball.x, y: ball.y };
+
+            const goalTargetX = CW / 2 + (Math.random() - 0.5) * 90;
+            const goalTargetY = PITCH.bottom + 15;
+            const ballToGoalAngle = Math.atan2(goalTargetY - ball.y, goalTargetX - ball.x);
+
+            // Ideal impact spot behind (above) the ball to drive it downward
+            const impactX = ball.x - Math.cos(ballToGoalAngle) * (ball.radius + 26);
+            const impactY = ball.y - Math.sin(ballToGoalAngle) * (ball.radius + 26);
+
+            for (const m of redMarbles) {
+                const distToBall = Math.hypot(ball.x - m.x, ball.y - m.y);
+                // Prefer marbles positioned above the ball (m.y < ball.y) so they shoot downward
+                const positionBonus = (m.y < ball.y) ? 150 : -70;
+                const score = positionBonus - distToBall * 0.35 + Math.random() * 40;
+                if (score > bestScore) {
+                    bestScore = score;
+                    chosenMarble = m;
+                    targetPoint = { x: impactX, y: impactY };
+                }
+            }
+
+            const dx = targetPoint.x - chosenMarble.x;
+            const dy = targetPoint.y - chosenMarble.y;
+            const angle = Math.atan2(dy, dx) + (Math.random() - 0.5) * 0.08;
+            const pullPower = 145;
+
+            const useSkill = teamSP[2] >= 100 && Math.random() < 0.7;
+            updateBottomStarInspector(chosenMarble);
+            executeMarbleShot(chosenMarble, Math.cos(angle) * pullPower, Math.sin(angle) * pullPower, useSkill);
+        }
+
+        /* ============================================================================
+         * 9. PHYSICS STEP & COLLISION DETECTION (直向球場上下龍門判定 + 真實弧線物理)
+         * ============================================================================ */
+        function updatePhysics() {
+            if (turnPhase === 'GOAL_CELEBRATION' || turnPhase === 'ENDED') return;
+
+            // Match Timer Countdown
+            const now = performance.now();
+            if (now - lastSecondTick >= 1000) {
+                lastSecondTick = now;
+                if (matchTimeRemaining > 0) {
+                    matchTimeRemaining--;
+                    const mins = String(Math.floor(matchTimeRemaining / 60)).padStart(2, '0');
+                    const secs = String(matchTimeRemaining % 60).padStart(2, '0');
+                    document.getElementById('matchTimerText').textContent = `${mins}:${secs}`;
+                } else {
+                    if (scoreP1 !== scoreP2) {
+                        endMatch(scoreP1 > scoreP2 ? 1 : 2);
+                        return;
+                    } else {
+                        document.getElementById('matchTimerText').textContent = '黃金入球!';
+                    }
+                }
+            }
+
+            // Real-time AI periodic shots
+            if (playStyle === 'REALTIME' && gameMode === '1P') {
+                aiThinkTimer++;
+                if (aiThinkTimer > 105) {
+                    aiThinkTimer = 0;
+                    const redM = marbles.filter(m => m.team === 2);
+                    const pick = redM[Math.floor(Math.random() * redM.length)];
+                    if (pick) {
+                        const ang = Math.atan2(ball.y - pick.y, ball.x - pick.x);
+                        executeMarbleShot(pick, Math.cos(ang) * 130, Math.sin(ang) * 130, teamSP[2] >= 100);
+                    }
+                }
+            }
+
+            // Update Marbles
+            for (const m of marbles) {
+                if (m.skillTimer > 0) {
+                    m.skillTimer--;
+                    // Salah's Pharaoh Vortex: only pulls ball gently if dashing closely past it (< 85px)
+                    if (m.activeSkillEffect === 'PHARAOH_VORTEX' && ball) {
+                        const distB = Math.hypot(ball.x - m.x, ball.y - m.y);
+                        if (distB < 85 && distB > m.radius + ball.radius) {
+                            const pullAng = Math.atan2(m.y - ball.y, m.x - ball.x);
+                            ball.vx += Math.cos(pullAng) * 0.55;
+                            ball.vy += Math.sin(pullAng) * 0.55;
+                        }
+                    }
+
+                    if (Math.hypot(m.vx, m.vy) > 1.5) {
+                        particles.push({
+                            x: m.x + (Math.random() - 0.5) * 16,
+                            y: m.y + (Math.random() - 0.5) * 16,
+                            vx: -m.vx * 0.15,
+                            vy: -m.vy * 0.15,
+                            r: Math.random() * 5 + 3,
+                            alpha: 0.9,
+                            color: m.team === 1 ? '#38bdf8' : '#fb7185'
+                        });
+                    }
+                }
+
+                m.x += m.vx;
+                m.y += m.vy;
+
+                // Balanced friction
+                const friction = (m.activeSkillEffect === 'SONIC_DASH' && m.skillTimer > 60) ? 0.986 : 0.976;
+                m.vx *= friction;
+                m.vy *= friction;
+                if (Math.hypot(m.vx, m.vy) < 0.08) {
+                    m.vx = 0;
+                    m.vy = 0;
+                }
+
+                // Pitch Boundary Collisions for Marbles
+                let bounceFactor = m.restitution;
+                if (m.turboBouncesLeft > 0) {
+                    bounceFactor = 1.0;
+                }
+
+                if (m.x - m.radius < PITCH.left) {
+                    m.x = PITCH.left + m.radius;
+                    m.vx = Math.abs(m.vx) * bounceFactor;
+                    if (m.turboBouncesLeft > 0) m.turboBouncesLeft--;
+                    playSFX('clack');
+                } else if (m.x + m.radius > PITCH.right) {
+                    m.x = PITCH.right - m.radius;
+                    m.vx = -Math.abs(m.vx) * bounceFactor;
+                    if (m.turboBouncesLeft > 0) m.turboBouncesLeft--;
+                    playSFX('clack');
+                }
+                if (m.y - m.radius < PITCH.top) {
+                    m.y = PITCH.top + m.radius;
+                    m.vy = Math.abs(m.vy) * bounceFactor;
+                    if (m.turboBouncesLeft > 0) m.turboBouncesLeft--;
+                    playSFX('clack');
+                } else if (m.y + m.radius > PITCH.bottom) {
+                    m.y = PITCH.bottom - m.radius;
+                    m.vy = -Math.abs(m.vy) * bounceFactor;
+                    if (m.turboBouncesLeft > 0) m.turboBouncesLeft--;
+                    playSFX('clack');
+                }
+            }
+
+            // Update Football
+            if (ball) {
+                const bSpeed = Math.hypot(ball.vx, ball.vy);
+
+                // Authentic Magnus Spin Effect (curves perpendicular to current velocity, decays naturally)
+                if (Math.abs(ball.spin) > 0.001 && bSpeed > 1.8) {
+                    const perpX = -ball.vy * ball.spin;
+                    const perpY = ball.vx * ball.spin;
+                    ball.vx += perpX;
+                    ball.vy += perpY;
+                    ball.spin *= 0.982;
+                }
+
+                // Ronaldinho S-Wave Spin oscillation
+                if (ball.waveSpin && bSpeed > 2.5) {
+                    const wave = Math.sin(performance.now() * 0.025) * 0.028;
+                    const perpX = -ball.vy * wave;
+                    const perpY = ball.vx * wave;
+                    ball.vx += perpX;
+                    ball.vy += perpY;
+                }
+
+                // CR7 Knuckleball subtle jitter
+                if (ball.knuckle && bSpeed > 3.5) {
+                    const jitter = (Math.random() - 0.5) * 0.03;
+                    ball.vx += -ball.vy * jitter;
+                    ball.vy += ball.vx * jitter;
+                }
+
+                ball.x += ball.vx;
+                ball.y += ball.vy;
+                ball.vx *= 0.983;
+                ball.vy *= 0.983;
+
+                if (bSpeed < 0.09) {
+                    ball.vx = 0;
+                    ball.vy = 0;
+                    ball.spin = 0;
+                    ball.waveSpin = false;
+                    ball.knuckle = false;
+                    ball.fireball = false;
+                }
+
+                // Ball Trail
+                if (bSpeed > 3) {
+                    ball.trail.push({ x: ball.x, y: ball.y, alpha: 0.7, fire: ball.fireball });
+                    if (ball.trail.length > 14) ball.trail.shift();
+                } else if (ball.trail.length > 0) {
+                    ball.trail.shift();
+                }
+
+                // Left & Right Side Wall Bounce for Ball
+                if (ball.x - ball.radius < PITCH.left) {
+                    ball.x = PITCH.left + ball.radius;
+                    ball.vx = Math.abs(ball.vx) * ball.restitution;
+                    ball.spin *= 0.5;
+                    playSFX('kick');
+                } else if (ball.x + ball.radius > PITCH.right) {
+                    ball.x = PITCH.right - ball.radius;
+                    ball.vx = -Math.abs(ball.vx) * ball.restitution;
+                    ball.spin *= 0.5;
+                    playSFX('kick');
+                }
+
+                // Top & Bottom Wall / Goal Mouth Check (Vertical Pitch!)
+                const inGoalX = ball.x > PITCH.goalLeft && ball.x < PITCH.goalRight;
+
+                if (!inGoalX) {
+                    if (ball.y - ball.radius < PITCH.top) {
+                        ball.y = PITCH.top + ball.radius;
+                        ball.vy = Math.abs(ball.vy) * ball.restitution;
+                        playSFX('kick');
+                    } else if (ball.y + ball.radius > PITCH.bottom) {
+                        ball.y = PITCH.bottom - ball.radius;
+                        ball.vy = -Math.abs(ball.vy) * ball.restitution;
+                        playSFX('kick');
+                    }
+                } else {
+                    // Check if ball crossed Top Goal Line (Blue P1 scores!) or Bottom Goal Line (Red P2 scores!)
+                    if (ball.y < PITCH.top - 14) {
+                        handleGoalScored(1); // Blue Team scores in Top Goal!
+                        return;
+                    } else if (ball.y > PITCH.bottom + 14) {
+                        handleGoalScored(2); // Red Team scores in Bottom Goal!
+                        return;
+                    }
+                }
+
+                // Goalpost Corner Pillars Collision (4 Goalposts at Top & Bottom goals)
+                const posts = [
+                    { x: PITCH.goalLeft, y: PITCH.top },
+                    { x: PITCH.goalRight, y: PITCH.top },
+                    { x: PITCH.goalLeft, y: PITCH.bottom },
+                    { x: PITCH.goalRight, y: PITCH.bottom }
+                ];
+                for (const post of posts) {
+                    const dx = ball.x - post.x;
+                    const dy = ball.y - post.y;
+                    const dist = Math.hypot(dx, dy);
+                    const minDist = ball.radius + 7;
+                    if (dist < minDist && dist > 0) {
+                        const nx = dx / dist;
+                        const ny = dy / dist;
+                        ball.x = post.x + nx * minDist;
+                        ball.y = post.y + ny * minDist;
+                        const dot = ball.vx * nx + ball.vy * ny;
+                        ball.vx = (ball.vx - 2 * dot * nx) * 0.9;
+                        ball.vy = (ball.vy - 2 * dot * ny) * 0.9;
+                        playSFX('clack');
+                    }
+                }
+            }
+
+            // Marble vs Marble Collisions
+            for (let i = 0; i < marbles.length; i++) {
+                for (let j = i + 1; j < marbles.length; j++) {
+                    resolveElasticCircleCollision(marbles[i], marbles[j], false);
+                }
+            }
+
+            // Marble vs Ball Collisions
+            for (const m of marbles) {
+                if (resolveElasticCircleCollision(m, ball, true)) {
+                    // Build +25 SP energy on ball touch
+                    teamSP[m.team] = Math.min(100, teamSP[m.team] + 25);
+                    updateSkillButtonUI();
+                    applyOnBallHitSkill(m);
+                }
+            }
+
+            // Check if all objects stopped moving in TURN mode
+            if (playStyle === 'TURN' && turnPhase === 'MOVING') {
+                let anyMoving = Math.hypot(ball.vx, ball.vy) > 0.12;
+                if (!anyMoving) {
+                    for (const m of marbles) {
+                        if (Math.hypot(m.vx, m.vy) > 0.12) {
+                            anyMoving = true;
+                            break;
+                        }
+                    }
+                }
+
+                if (!anyMoving) {
+                    for (const m of marbles) {
+                        m.activeSkillEffect = null;
+                        m.radius = m.baseRadius;
+                        m.mass = m.baseMass;
+                    }
+                    // +15 SP passive regeneration per turn
+                    teamSP[1] = Math.min(100, teamSP[1] + 15);
+                    teamSP[2] = Math.min(100, teamSP[2] + 15);
+
+                    currentTurn = currentTurn === 1 ? 2 : 1;
+                    turnPhase = 'AIMING';
+                    skillPrimed = false;
+                    updateTurnIndicators();
+
+                    if (currentTurn === 2 && gameMode === '1P') {
+                        setTimeout(() => executeAITurn(), 550);
+                    }
+                }
+            }
+        }
+
+        function resolveElasticCircleCollision(c1, c2, isBallCollision) {
+            const dx = c2.x - c1.x;
+            const dy = c2.y - c1.y;
+            const dist = Math.hypot(dx, dy);
+            const minDist = c1.radius + c2.radius;
+
+            if (dist < minDist && dist > 0.0001) {
+                const nx = dx / dist;
+                const ny = dy / dist;
+
+                // Separate overlapping circles
+                const overlap = minDist - dist;
+                const totalMass = c1.mass + c2.mass;
+                c1.x -= nx * overlap * (c2.mass / totalMass);
+                c1.y -= ny * overlap * (c2.mass / totalMass);
+                c2.x += nx * overlap * (c1.mass / totalMass);
+                c2.y += ny * overlap * (c1.mass / totalMass);
+
+                // Relative velocity
+                const rvx = c2.vx - c1.vx;
+                const rvy = c2.vy - c1.vy;
+                const velAlongNormal = rvx * nx + rvy * ny;
+
+                if (velAlongNormal > 0) return false;
+
+                const e = Math.min(c1.restitution, c2.restitution);
+                let j = -(1 + e) * velAlongNormal;
+                j /= (1 / c1.mass + 1 / c2.mass);
+
+                // Extra kick boost if a marble hits the ball
+                const boost = isBallCollision ? 1.18 : 1.0;
+                const impulseX = j * nx * boost;
+                const impulseY = j * ny * boost;
+
+                c1.vx -= impulseX / c1.mass;
+                c1.vy -= impulseY / c1.mass;
+                c2.vx += impulseX / c2.mass;
+                c2.vy += impulseY / c2.mass;
+
+                playSFX(isBallCollision ? 'kick' : 'clack');
+                return true;
+            }
+            return false;
+        }
+
+        /* ============================================================================
+         * 10. GOAL CELEBRATION & MATCH END (入球特效與勝負結算)
+         * ============================================================================ */
+        function handleGoalScored(scoringTeam) {
+            turnPhase = 'GOAL_CELEBRATION';
+            playSFX('goal');
+
+            if (scoringTeam === 1) scoreP1++;
+            else scoreP2++;
+            updateScoreHUD();
+
+            // Confetti burst
+            for (let i = 0; i < 65; i++) {
+                const ang = Math.random() * Math.PI * 2;
+                const spd = Math.random() * 9 + 2;
+                particles.push({
+                    x: CW / 2,
+                    y: CH / 2,
+                    vx: Math.cos(ang) * spd,
+                    vy: Math.sin(ang) * spd,
+                    r: Math.random() * 6 + 4,
+                    alpha: 1,
+                    color: ['#facc15', '#38bdf8', '#f43f5e', '#4ade80', '#ffffff'][i % 5]
+                });
+            }
+
+            const overlay = document.getElementById('canvasOverlay');
+            const teamTitle = scoringTeam === 1 ? 'BLUE 藍隊入波！！' : 'RED 紅隊入波！！';
+            const teamCol = scoringTeam === 1 ? 'from-sky-400 to-blue-600' : 'from-rose-400 to-red-600';
+
+            overlay.innerHTML = `
+                <div class="animate-goal text-center px-8 py-5 rounded-3xl bg-slate-950/90 border-4 border-amber-400 shadow-2xl">
+                    <div class="text-5xl sm:text-6xl font-black italic bg-gradient-to-r from-amber-200 via-yellow-400 to-amber-500 bg-clip-text text-transparent">
+                        GOALLLL!! ⚽
+                    </div>
+                    <div class="mt-2 inline-block px-4 py-1 rounded-full font-black text-white bg-gradient-to-r ${teamCol}">
+                        ${teamTitle} (${scoreP1} - ${scoreP2})
+                    </div>
+                </div>
+            `;
+
+            setTimeout(() => {
+                overlay.innerHTML = '';
+                if (scoreP1 >= WIN_SCORE || scoreP2 >= WIN_SCORE) {
+                    endMatch(scoreP1 >= WIN_SCORE ? 1 : 2);
+                } else {
+                    // Conceding team gets next kickoff
+                    currentTurn = scoringTeam === 1 ? 2 : 1;
+                    turnPhase = 'AIMING';
+                    spawnEntitiesForKickoff(currentTurn);
+                    if (playStyle === 'TURN' && currentTurn === 2 && gameMode === '1P') {
+                        setTimeout(() => executeAITurn(), 650);
+                    }
+                }
+            }, 2200);
+        }
+
+        function endMatch(winnerTeam) {
+            turnPhase = 'ENDED';
+            playSFX('goal');
+            const modal = document.getElementById('matchEndModal');
+            const title = document.getElementById('winnerTitle');
+            const sub = document.getElementById('winnerSubtitle');
+
+            modal.classList.remove('hidden');
+            if (winnerTeam === 1) {
+                title.textContent = '🏆 藍隊 (P1) 奪得冠軍！';
+                sub.textContent = `最終比數 ${scoreP1} : ${scoreP2} — 你的Q版球星陣容所向披靡！`;
+            } else {
+                title.textContent = gameMode === '1P' ? '🤖 紅隊 (AI) 獲勝！' : '🏆 紅隊 (P2) 奪得冠軍！';
+                sub.textContent = `最終比數 ${scoreP1} : ${scoreP2} — 調整球星配搭再挑戰一次吧！`;
+            }
+        }
+
+        /* ============================================================================
+         * 11. VERTICAL CANVAS RENDERING PIPELINE (直向大球場 + AI 球星彈珠繪製)
+         * ============================================================================ */
+        function drawArena() {
+            ctx.clearRect(0, 0, CW, CH);
+
+            // 1. Outer Stadium Floor
+            ctx.fillStyle = '#064e3b';
+            ctx.fillRect(0, 0, CW, CH);
+
+            // 2. Alternating Horizontal Grass Stripes for Vertical Pitch
+            const numStripes = 12;
+            const stripeH = (PITCH.bottom - PITCH.top) / numStripes;
+            for (let i = 0; i < numStripes; i++) {
+                ctx.fillStyle = i % 2 === 0 ? '#15803d' : '#166534';
+                ctx.fillRect(PITCH.left, PITCH.top + i * stripeH, PITCH.right - PITCH.left, stripeH);
+            }
+
+            // 3. Pitch Boundary Lines
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+            ctx.lineWidth = 3.5;
+            ctx.strokeRect(PITCH.left, PITCH.top, PITCH.right - PITCH.left, PITCH.bottom - PITCH.top);
+
+            // Horizontal Halfway line & Center circle
+            ctx.beginPath();
+            ctx.moveTo(PITCH.left, CH / 2);
+            ctx.lineTo(PITCH.right, CH / 2);
+            ctx.stroke();
+
+            ctx.beginPath();
+            ctx.arc(CW / 2, CH / 2, 78, 0, Math.PI * 2);
+            ctx.stroke();
+
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(CW / 2, CH / 2, 6, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Top & Bottom Penalty Boxes
+            const penW = 340;
+            const penH = 135;
+            ctx.strokeRect((CW - penW) / 2, PITCH.top, penW, penH);
+            ctx.strokeRect((CW - penW) / 2, PITCH.bottom - penH, penW, penH);
+
+            // 4. Top Goal (Red Team defends) & Bottom Goal (Blue Team defends)
+            const goalW = PITCH.goalRight - PITCH.goalLeft;
+            drawGoalNet(PITCH.goalLeft, PITCH.top - PITCH.goalDepth, goalW, PITCH.goalDepth, '#f43f5e', true);
+            drawGoalNet(PITCH.goalLeft, PITCH.bottom, goalW, PITCH.goalDepth, '#38bdf8', false);
+
+            // 5. Shockwaves
+            for (let i = shockwaves.length - 1; i >= 0; i--) {
+                const sw = shockwaves[i];
+                sw.r += 6;
+                sw.alpha -= 0.04;
+                if (sw.alpha <= 0) {
+                    shockwaves.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                ctx.strokeStyle = sw.color;
+                ctx.globalAlpha = sw.alpha;
+                ctx.lineWidth = 5;
+                ctx.beginPath();
+                ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+                ctx.stroke();
+                ctx.restore();
+            }
+
+            // 6. Slingshot Aiming Line & Trajectory Preview
+            if (isDragging && selectedMarble) {
+                drawSlingshotAim(selectedMarble, dragCurrent);
+            }
+
+            // 7. Particles
+            for (let i = particles.length - 1; i >= 0; i--) {
+                const p = particles[i];
+                p.x += p.vx;
+                p.y += p.vy;
+                p.alpha -= 0.025;
+                if (p.alpha <= 0) {
+                    particles.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                ctx.globalAlpha = p.alpha;
+                ctx.fillStyle = p.color;
+                ctx.beginPath();
+                ctx.arc(p.x, p.y, p.r, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            // 8. Draw Chibi Star Marbles
+            for (const m of marbles) {
+                drawChibiMarbleOnCanvas(m);
+            }
+
+            // 9. Draw Football
+            if (ball) {
+                drawFootballOnCanvas(ball);
+            }
+
+            // 10. Floating Texts
+            for (let i = floatingTexts.length - 1; i >= 0; i--) {
+                const ft = floatingTexts[i];
+                ft.y += ft.vy;
+                ft.alpha -= 0.02;
+                if (ft.alpha <= 0) {
+                    floatingTexts.splice(i, 1);
+                    continue;
+                }
+                ctx.save();
+                ctx.globalAlpha = ft.alpha;
+                ctx.font = '900 20px "Noto Sans TC", sans-serif';
+                ctx.fillStyle = ft.color;
+                ctx.strokeStyle = '#0f172a';
+                ctx.lineWidth = 4;
+                ctx.textAlign = 'center';
+                ctx.strokeText(ft.text, ft.x, ft.y);
+                ctx.fillText(ft.text, ft.x, ft.y);
+                ctx.restore();
+            }
+        }
+
+        function drawGoalNet(x, y, w, h, borderColor, isTopGoal) {
+            ctx.save();
+            ctx.fillStyle = 'rgba(15, 23, 42, 0.6)';
+            ctx.fillRect(x, y, w, h);
+
+            // Net mesh lines
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+            ctx.lineWidth = 1;
+            for (let gx = x; gx <= x + w; gx += 10) {
+                ctx.beginPath();
+                ctx.moveTo(gx, y);
+                ctx.lineTo(gx, y + h);
+                ctx.stroke();
+            }
+            for (let gy = y; gy <= y + h; gy += 10) {
+                ctx.beginPath();
+                ctx.moveTo(x, gy);
+                ctx.lineTo(x + w, gy);
+                ctx.stroke();
+            }
+
+            ctx.strokeStyle = borderColor;
+            ctx.lineWidth = 4.5;
+            ctx.strokeRect(x, y, w, h);
+
+            // Goalposts circles
+            const postY = isTopGoal ? y + h : y;
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(x, postY, 7, 0, Math.PI * 2);
+            ctx.arc(x + w, postY, 7, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawSlingshotAim(marble, dragPos) {
+            const dx = marble.x - dragPos.x;
+            const dy = marble.y - dragPos.y;
+            const dist = Math.min(Math.hypot(dx, dy), 170);
+            if (dist < 10) return;
+
+            const angle = Math.atan2(dy, dx);
+            const pullX = marble.x - Math.cos(angle) * dist;
+            const pullY = marble.y - Math.sin(angle) * dist;
+
+            ctx.save();
+            // Pull back elastic band
+            ctx.strokeStyle = skillPrimed ? '#facc15' : '#ffffff';
+            ctx.lineWidth = 4;
+            ctx.beginPath();
+            ctx.moveTo(marble.x, marble.y);
+            ctx.lineTo(pullX, pullY);
+            ctx.stroke();
+
+            // Pull knob
+            ctx.fillStyle = skillPrimed ? '#facc15' : '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(pullX, pullY, 9, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Forward trajectory dotted guide line (De Bruyne gets extended bounce preview when skill primed!)
+            const isKdbLaser = skillPrimed && marble.star.skillType === 'LASER_GUIDE';
+            const guideLen = isKdbLaser ? dist * 3.6 : dist * 2.2;
+            const targetX = marble.x + Math.cos(angle) * guideLen;
+            const targetY = marble.y + Math.sin(angle) * guideLen;
+
+            ctx.setLineDash([8, 6]);
+            ctx.strokeStyle = skillPrimed ? '#fde047' : '#38bdf8';
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.moveTo(marble.x, marble.y);
+            ctx.lineTo(targetX, targetY);
+            ctx.stroke();
+
+            ctx.setLineDash([]);
+            ctx.fillStyle = skillPrimed ? '#fde047' : '#38bdf8';
+            ctx.beginPath();
+            ctx.arc(targetX, targetY, 6, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.restore();
+        }
+
+        function drawChibiMarbleOnCanvas(m) {
+            const { x, y, radius, star, team } = m;
+            const pState = starPortraits[star.id];
+
+            ctx.save();
+            ctx.translate(x, y);
+
+            // Turn readiness pulsing ring
+            const isControllableNow = (playStyle === 'REALTIME' && (gameMode === '2P' || team === 1))
+                || (playStyle === 'TURN' && turnPhase === 'AIMING' && team === currentTurn && (gameMode === '2P' || team === 1));
+
+            if (isControllableNow) {
+                ctx.strokeStyle = skillPrimed ? '#facc15' : (team === 1 ? 'rgba(56, 189, 248, 0.8)' : 'rgba(244, 63, 94, 0.8)');
+                ctx.lineWidth = 3.5;
+                ctx.beginPath();
+                ctx.arc(0, 0, radius + 6 + Math.sin(performance.now() * 0.008) * 2.5, 0, Math.PI * 2);
+                ctx.stroke();
+            }
+
+            // Drop Shadow
+            ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
+            ctx.beginPath();
+            ctx.arc(2, 5, radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Marble Base Circle
+            ctx.fillStyle = star.jerseyPrimary;
+            ctx.beginPath();
+            ctx.arc(0, 0, radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Draw AI-generated Chibi Portrait clipped inside the marble if ready!
+            if (pState && pState.status === 'done' && pState.imgObj) {
+                ctx.save();
+                ctx.beginPath();
+                ctx.arc(0, 0, radius - 2, 0, Math.PI * 2);
+                ctx.clip();
+                ctx.drawImage(pState.imgObj, -radius, -radius, radius * 2, radius * 2);
+                ctx.restore();
+            } else {
+                // Loading indicator on marble while AI image is generating
+                ctx.fillStyle = '#0f172a';
+                ctx.beginPath();
+                ctx.arc(0, 0, radius - 4, 0, Math.PI * 2);
+                ctx.fill();
+
+                if (pState && pState.status === 'loading') {
+                    const rot = (performance.now() * 0.006) % (Math.PI * 2);
+                    ctx.strokeStyle = '#34d399';
+                    ctx.lineWidth = 3;
+                    ctx.beginPath();
+                    ctx.arc(0, 0, radius * 0.55, rot, rot + Math.PI * 1.3);
+                    ctx.stroke();
+                }
+
+                ctx.font = '900 13px "Noto Sans TC", sans-serif';
+                ctx.fillStyle = '#ffffff';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.fillText(`#${star.number}`, 0, 0);
+            }
+
+            // Team Colored Outer Ring
+            ctx.lineWidth = 4;
+            ctx.strokeStyle = team === 1 ? '#38bdf8' : '#f43f5e';
+            ctx.beginPath();
+            ctx.arc(0, 0, radius, 0, Math.PI * 2);
+            ctx.stroke();
+
+            // 3D Glassy Marble Highlight
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.55)';
+            ctx.lineWidth = 2.8;
+            ctx.lineCap = 'round';
+            ctx.beginPath();
+            ctx.arc(0, 0, radius - 5, Math.PI * 1.15, Math.PI * 1.65);
+            ctx.stroke();
+
+            // Player Name & Number Tag below marble
+            ctx.font = '900 11px "Noto Sans TC", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.fillStyle = '#ffffff';
+            ctx.strokeStyle = '#0f172a';
+            ctx.lineWidth = 3.5;
+            ctx.strokeText(`${star.number} ${star.name}`, 0, radius + 13);
+            ctx.fillText(`${star.number} ${star.name}`, 0, radius + 13);
+
+            ctx.restore();
+        }
+
+        function drawFootballOnCanvas(b) {
+            // Draw trail
+            for (let i = 0; i < b.trail.length; i++) {
+                const t = b.trail[i];
+                const ratio = (i + 1) / b.trail.length;
+                ctx.save();
+                ctx.globalAlpha = ratio * 0.45;
+                ctx.fillStyle = t.fire ? '#f97316' : '#e2e8f0';
+                ctx.beginPath();
+                ctx.arc(t.x, t.y, b.radius * ratio * 0.9, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+
+            ctx.save();
+            ctx.translate(b.x, b.y);
+
+            // Shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.35)';
+            ctx.beginPath();
+            ctx.arc(2, 4, b.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            // Fireball aura if super shot active
+            if (b.fireball) {
+                ctx.fillStyle = 'rgba(250, 204, 21, 0.45)';
+                ctx.beginPath();
+                ctx.arc(0, 0, b.radius + 6, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            // White Ball Sphere
+            ctx.fillStyle = '#ffffff';
+            ctx.beginPath();
+            ctx.arc(0, 0, b.radius, 0, Math.PI * 2);
+            ctx.fill();
+
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = '#1e293b';
+            ctx.stroke();
+
+            // Classic Pentagon Pattern
+            ctx.fillStyle = '#0f172a';
+            ctx.beginPath();
+            ctx.arc(0, 0, 5.5, 0, Math.PI * 2);
+            ctx.fill();
+
+            for (let a = 0; a < 5; a++) {
+                const ang = (a * Math.PI * 2) / 5 + (b.x + b.y) * 0.03;
+                const px = Math.cos(ang) * 11;
+                const py = Math.sin(ang) * 11;
+                ctx.beginPath();
+                ctx.arc(px, py, 3.5, 0, Math.PI * 2);
+                ctx.fill();
+            }
+
+            ctx.restore();
+        }
+
+        /* ============================================================================
+         * 12. MAIN ANIMATION LOOP & INITIALIZATION
+         * ============================================================================ */
+        function gameLoop() {
+            if (currentScreen === 'match') {
+                updatePhysics();
+                drawArena();
+            }
+            requestAnimationFrame(gameLoop);
+        }
+
+        window.onload = function () {
+            renderSquadScreen();
+            requestAnimationFrame(gameLoop);
+        };
+    </script>
+</body>
+</html>
